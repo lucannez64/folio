@@ -12,6 +12,8 @@ export class ShelfUI {
     $('add-files').addEventListener('click', files);
     $('add-folder-btn').addEventListener('click', folder);
     $('add-catalogue').addEventListener('click', () => this.openCatalogue());
+    $('add-grimmory').addEventListener('click', () => this.openGrimmory());
+    $('empty-grimmory').addEventListener('click', () => this.openGrimmory());
     $('empty-catalogue').addEventListener('click', () => this.openCatalogue());
     $('empty-add').addEventListener('click', files);
     $('empty-folder').addEventListener('click', folder);

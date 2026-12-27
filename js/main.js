@@ -13,6 +13,7 @@ import { defaultBinding, loadBindings, setDefaultBinding } from './binding.js';
 import { ICON } from './icons.js';
 import { restyleBookMaterials } from './book3d.js';
 import { UI } from './ui.js';
+import { GrimmorySync } from './grimmory-sync.js';
 import { Loupe } from './loupe.js';
 import * as store from './store.js';
 import { makeBackup, openBackup, restoreBackup } from './backup.js';
@@ -131,6 +132,7 @@ class App {
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
     this.reader = new Reader(this);
+    this.grimmory = new GrimmorySync(this);
     this.lighting = new Lighting(this);
     this.magnifier = new Loupe();
     this.shelf.onSelect = (e) => this.onSelect(e);
@@ -145,6 +147,7 @@ class App {
     this.emptyBin();
     this.ui.syncLight(this.lighting);
     store.persist();
+    this.grimmory.start();
     requestAnimationFrame((t) => this.frame(t));
     setTimeout(() => this.reader.warm(), 1500); // the open book's parts and shaders, before the first one opens
   }
@@ -880,6 +883,7 @@ class App {
     if (this.magnifier.enabled) this.toggleMagnifier();
     if (this.theme === 'color') this.setTheme(this.shelf.entries[this.shelf.selected]?.look);
     if (await this.lay(entry.meta)) await store.putBook(entry.meta).catch(() => {});
+    this.grimmory.closed(entry.meta);
     if (this.pending && this.pending.remove) {
       const meta = this.pending.remove;
       this.pending = null;
@@ -1296,12 +1300,12 @@ class App {
 
   /** A text from the catalogue: fetched, and put on the shelf like any other. step(how far); → the book, or null. */
   async fetchBook(row, { step, signal }) {
-    const { fetchRow, sourceOf } = await import('./catalogue.js');
+    const { fetchRow, sourceOf } = await (row.lib === 'grimmory' ? import('./grimmory.js') : import('./catalogue.js'));
     const file = await fetchRow(row, { step: (p) => step(p * 0.8), signal });
     const shelfId = this.shelf.mode === 'case' ? this.shelf.row.shelfId : null;
     let res = null;
     await this.queueImport(1, async () => {
-      res = await this.takeFiles([file], shelfId, { source: sourceOf(row), title: row.title, author: row.author, sure: /^(?:archive|gutenberg|standard)$/.test(row.lib), rtl: !!row.rtl, step: (p) => step(0.8 + 0.2 * p) });
+      res = await this.takeFiles([file], shelfId, { source: sourceOf(row), title: row.title, author: row.author, sure: /^(?:archive|gutenberg|standard|grimmory)$/.test(row.lib), rtl: !!row.rtl, step: (p) => step(0.8 + 0.2 * p) });
     });
     if (res && res.failed.length) throw Object.assign(new Error('import'), { status: 'cannot be read' });
     return res && (res.added[0] || (res.known[0] && res.known[0].meta));

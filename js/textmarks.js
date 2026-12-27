@@ -203,7 +203,7 @@ export async function moveMarks(marks, before, after) {
         continue;
       }
       const last = runs[runs.length - 1];
-      if (last && last.b === w.b && w.from >= last.to - 1 && w.from <= last.to + 1 && last.s.tool === s.tool && String(last.s.c) === String(s.c)) last.to = w.to;
+      if (last && last.b === w.b && w.from >= last.to - 1 && w.from <= last.to + 1 && last.s.tool === s.tool && String(last.s.c) === String(s.c) && last.s.ann === s.ann) last.to = w.to;
       else runs.push(w);
     }
     for (const w of runs) {
@@ -238,7 +238,7 @@ export async function moveMarks(marks, before, after) {
         for (const box of boxes(q.t, a, b)) {
           const s = alongLine(q.t, box, w.s.tool);
           const tip = w.s.tip === 'round' ? 'round' : L.down ? 'across' : 'chisel';
-          put(l.n, [{ ...s, c: w.s.c, a: w.s.a, tip, w: (w.high * markHigh(box.line)) / q.t.place }]);
+          put(l.n, [{ ...s, c: w.s.c, a: w.s.a, tip, w: (w.high * markHigh(box.line)) / q.t.place, ...(w.s.ann != null && { ann: w.s.ann }) }]);
         }
       }
     }

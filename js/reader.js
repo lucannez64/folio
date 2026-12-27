@@ -219,7 +219,8 @@ export class Reader {
 
     this.ink = new InkLayer(this.meta.id, d.Wp / d.Hp, (page) => this.onInkChanged(page), () => app.invalidate());
     this.ink.onLost = () => app.ui.toast('No room left: your last marks could not be saved', 6000);
-    this.ink.load().then(() => this.refreshAllLeafTextures());
+    this.ink.loaded = this.ink.load().then(() => this.refreshAllLeafTextures());
+    this.ink.onKept = () => app.grimmory.edited(this.ink.bookId);
     this.placeLightFrame();
     this.measureView();
     this.computeTexHeight();
@@ -1030,9 +1031,11 @@ export class Reader {
     // (while it still opens, it leafs to your place: that is where you are, not the leaf it has come to)
     if (!this.meta || !this.active || this.held || this.phase === 'opening') return;
     // your place is where you are; if you went there from somewhere, the way back is kept with it
+    const was = `${this.meta.spread}|${this.meta.side}`;
     this.meta.spread = this.s;
     if (this.solo) this.meta.side = this.side;
     else delete this.meta.side;
+    if (was !== `${this.s}|${this.meta.side}`) this.app.grimmory.moved(this.meta);
     if (this.finger) this.meta.back = { s: this.finger.s, side: this.finger.side, spot: this.finger.spot || null };
     else delete this.meta.back;
     // zoomed in, also the spot of the page
@@ -1140,6 +1143,7 @@ export class Reader {
     } else b.add(this.s);
     this.meta.bookmarks = [...b].sort((a, c) => a - c);
     store.putBook(this.meta).catch(() => {});
+    this.app.grimmory.edited(this.meta.id);
     this.syncFlags();
     this.updateBar();
   }

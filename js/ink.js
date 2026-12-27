@@ -750,6 +750,7 @@ export class InkLayer {
 
   put(page) {
     this.saveTimers.delete(page);
+    this.onKept && this.onKept(page);
     store.putMarks(this.bookId, page, this.marks.get(page) || []).catch((e) => {
       console.warn('save marks', e);
       this.onLost && this.onLost(e);

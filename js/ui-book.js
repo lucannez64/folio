@@ -347,6 +347,7 @@ export class BookUI {
         meta.flagNames = names;
         store.putBook(meta).catch(() => {});
         r.syncFlags();
+        this.app.grimmory.edited(meta.id);
       });
     }
   }
