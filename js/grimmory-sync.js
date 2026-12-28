@@ -359,14 +359,19 @@ export class GrimmorySync {
   async send(m, place, opts) {
     const { g } = m;
     const pdf = g.type === 'PDF';
-    await grimmory.progress(
-      {
-        bookId: g.id,
-        fileProgress: { bookFileId: g.file, positionData: pdf ? String(place.page) : place.cfi, positionHref: pdf ? null : place.href, progressPercent: place.p },
-        ...(pdf ? { pdfProgress: { page: place.page, percentage: place.p } } : { epubProgress: { cfi: place.cfi, href: place.href, percentage: place.p } }),
-      },
-      opts,
-    );
+    const base = {
+      bookId: g.id,
+      ...(pdf ? { pdfProgress: { page: place.page, percentage: place.p } } : { epubProgress: { cfi: place.cfi, href: place.href, percentage: place.p } }),
+    };
+    try {
+      await grimmory.progress(
+        { ...base, fileProgress: { bookFileId: g.file, positionData: pdf ? String(place.page) : place.cfi, positionHref: pdf ? null : place.href, progressPercent: place.p } },
+        opts,
+      );
+    } catch (e) {
+      if (e.status === 500) await grimmory.progress(base, opts);
+      else throw e;
+    }
   }
 
   async place(id, book) {
