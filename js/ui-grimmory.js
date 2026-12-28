@@ -181,7 +181,13 @@ export class GrimmoryUI {
     };
     try {
       const meta = await app.fetchBook(row, { step: (p) => step(p * 0.94), signal: job.stop.signal });
-      if (meta) await app.grimmory.link(meta.id, row);
+      if (meta) {
+        await app.grimmory.link(meta.id, row);
+        if (row.cover) {
+          const blob = await grimmory.coverBlob(row, { signal: job.stop.signal }).catch(() => null);
+          if (blob) await app.setOwnCover(meta, blob).catch(() => {});
+        }
+      }
     } catch (e) {
       if (e.name !== 'AbortError') {
         console.warn('grimmory', src, e);

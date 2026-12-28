@@ -172,8 +172,21 @@ export class Grimmory {
   }
 
   /** The address of a cover. (An <img> can't send the token along, so it stands in the address, as in Grimmory's own pages.) */
-  coverUrl(row) {
-    return row.cover && this.s && this.s.access ? `${this.server}/api/v1/media/book/${encodeURIComponent(row.key)}/thumbnail?${new URLSearchParams({ v: row.cover, token: this.s.access })}` : '';
+  coverUrl(row, full = false) {
+    return row.cover && this.s && this.s.access ? `${this.server}/api/v1/media/book/${encodeURIComponent(row.key)}/${full ? 'cover' : 'thumbnail'}?${new URLSearchParams({ v: row.cover, token: this.s.access })}` : '';
+  }
+
+  /** Fetch the cover image as a Blob (uses ?token= with no custom headers so CORS preflight isn't triggered). */
+  async coverBlob(row, { signal } = {}) {
+    if (!row.cover) return null;
+    await this.token();
+    for (const full of [true, false]) {
+      const url = this.coverUrl(row, full);
+      if (!url) return null;
+      const r = await fetch(url, { credentials: 'omit', signal }).catch(() => null);
+      if (r && r.ok) return r.blob();
+    }
+    return null;
   }
 
   /** The file of a book. step(0 … 1) */
