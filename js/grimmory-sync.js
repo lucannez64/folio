@@ -187,6 +187,8 @@ export class GrimmorySync {
         else if (m.g.type === 'EPUB' && h && m.g.hash && h !== m.g.hash && id !== open) {
           await this.updateEpub(id, b, h);
         }
+        const cov = (b.metadata && b.metadata.coverUpdatedOn) || '';
+        if (cov && m.g.cover !== cov) await this.updateCover(id, b, cov);
         if (id === open || m.g.moved || m.g.edited || this.news(m.g, b)) await this.one(id, { marks: id === open || !!m.g.edited, book: b });
       }
     });
@@ -252,6 +254,21 @@ export class GrimmorySync {
       g.at = Date.now();
       if ((g.edited || 0) === since) delete g.edited; // (else more was done meanwhile: that goes next)
     });
+  }
+
+  /** Pull and apply the book's cover from Grimmory (for existing books and cover changes). */
+  async updateCover(id, book, cov) {
+    const m = this.live(id);
+    if (!m) return;
+    try {
+      const blob = await grimmory.coverBlob(grimmory.row(book));
+      const cur = this.live(id);
+      if (!cur || !blob) return;
+      await this.app.setOwnCover(cur, blob);
+      await this.change(id, (g) => (g.cover = cov));
+    } catch (e) {
+      console.warn('grimmory updateCover', m.title, e);
+    }
   }
 
   /** Re-download and re-typeset a linked EPUB whose remote file changed on Grimmory. */
