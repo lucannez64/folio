@@ -165,7 +165,7 @@ export class Grimmory {
       author: (m.authors || []).join(', '),
       series: m.seriesName ? `${m.seriesName}${m.seriesNumber != null ? ` ${m.seriesNumber}` : ''}` : '',
       file, // null: nothing Folio can open
-      kind: (file || b.primaryFile || {}).bookType || '',
+      kind: (file && file.bookType) || typeOf(b.primaryFile, b.bookType) || '',
       read: percentOf(b),
       cover: m.coverUpdatedOn || '',
     };
@@ -241,10 +241,25 @@ export class Grimmory {
 
 const tokens = (t) => ({ access: t.accessToken, refresh: t.refreshToken, since: Date.now(), until: Date.now() + (t.expires || 3600) * 1000 });
 
+const typeOf = (f, fallback = '') => {
+  if (!f) return '';
+  if (f.bookType) return f.bookType;
+  if (fallback) return fallback;
+  const m = /\.(epub|pdf)$/i.exec(f.fileName || '');
+  return m ? m[1].toUpperCase() : '';
+};
+
 /** The file of a book Folio opens: its first, or another form of it. */
 export function fileOf(b) {
-  const files = [b.primaryFile, ...(b.alternativeFormats || [])].filter((f) => f && TAKES.includes(f.bookType) && !f.folderBased);
-  return files.find((f) => f === b.primaryFile) || files.find((f) => f.bookType === 'EPUB') || files[0] || null;
+  const norm = (f, fb) => {
+    if (!f || f.folderBased) return null;
+    const bookType = typeOf(f, fb);
+    return TAKES.includes(bookType) ? { ...f, bookType } : null;
+  };
+  const first = norm(b.primaryFile, b.bookType);
+  if (first) return first;
+  const alts = (b.alternativeFormats || []).map((f) => norm(f)).filter(Boolean);
+  return alts.find((f) => f.bookType === 'EPUB') || alts[0] || null;
 }
 
 /** How far it was read there, 0 … 100, by whatever it was read with last. */
