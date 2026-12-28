@@ -1567,72 +1567,21 @@ export class Book {
       };
       starts.splice(0, Math.max(0, starts.findIndex((_, c) => long(c))));
     }
-    const pages = []; // the body: { rows…, chapter, first }
+    const streamBody = !look.catchword && this.cols === 1;
+    const pages = []; // the body: { rows…, chapter, first } (only kept whole when catchword or multi-column)
     const chapters = [];
-    for (let c = 0; c < starts.length; c++) {
-      const from = starts[c];
-      const end = starts[c + 1] ?? blocks.length;
-      const heads = [];
-      let i = from;
-      while (!look.running && i < end && blocks[i].k === 'h' && !blocks[i].speaker && (i === from || blocks[i].join)) heads.push(blocks[i++]);
-      const title = heads.map((h) => plainOf(h.runs)).filter(Boolean).join('. ').replace(/([.:;,?!–—-])\. /g, '$1 ');
-      // (a text that simply begins: its name stands over its first page)
-      const name = !heads.length && c === 0 && from === 0 && !look.running && !only && this.nameOver(end);
-      const opening = heads.length ? this.opening(heads) : name ? this.opening([{ k: 'h', runs: [{ t: name }] }]) : null;
-      if (blocks[i] && blocks[i].k === 'p' && !blocks[i].cls && !blocks[i].align) {
-        blocks[i].lead = heads.length > 0 || c === 0;
-      }
-      if (look.recto && heads.length && pages.length % 2) pages.push({ blank: 1 });
-      const told = heads.filter((h) => !/^\s*(?:translated|edited|introduc\p{L}*|übersetzt|herausgegeben|traduit)\s+(?:by|von|par|and|to)\b/iu.test(plainOf(h.runs)));
-      const ch = { title, heads, page: pages.length, from, short: told.length && told.length < heads.length ? plainOf(told[told.length - 1].runs) : heads.length ? plainOf(heads[heads.length - 1].lvl0 === 3 ? heads[0].runs : heads[heads.length - 1].runs) || title : '' };
-      // (“VII” says nothing over a page: the part it belongs to does, or the book)
-      if (NUMBER.test(ch.short)) {
-        const own = heads.map((h) => plainOf(h.runs)).filter((t) => t && !NUMBER.test(t)).pop();
-        const up = own ? null : chapters.findLast((c) => c.short && !NUMBER.test(c.short) && c.heads[0] && (c.heads[0].depth || 0) < (heads[0].depth || 0));
-        ch.short = own || (up ? up.short : '');
-      }
-      chapters.push(ch);
-      const first = opening ? Math.max(4, this.N - opening.lines) : this.N;
-      this.chapter(i, end, first, (p, n) => {
-        p.chapter = c;
-        p.first = n === 0 ? opening : null;
-        p.from = n === 0 ? from : p.rows[0] ? p.rows[0].i : i;
-        pages.push(p);
-        return only && pages.length >= only * this.cols;
-      }, opening ? opening.notes : []);
-      if (step) step(c / starts.length);
-      if (only && pages.length >= only * this.cols) break;
-    }
-    if (this.cols > 1) {
-      // (columns side by side)
-      const all = pages.splice(0);
-      for (let q = 0; q < all.length; q += this.cols) pages.push({ side: all.slice(q, q + this.cols), chapter: 0, from: all[q].from, rows: all.slice(q, q + this.cols).flatMap((c) => c.rows) });
-    }
-    if (only) pages.length = Math.min(pages.length, only);
-    this.pages = pages;
-    // headings inside the chapters, for the contents
-    const inner = [];
-    pages.forEach((p, n) => {
-      for (const r of p.rows || []) if (r.head && r.k === 0 && !blocks[r.i].top && !blocks[r.i].speaker && !blocks[r.i].join) inner.push({ i: r.i, lvl: blocks[r.i].lvl, title: plainOf(blocks[r.i].runs), page: n, hide: blocks[r.i].extra || blocks[r.i].quiet });
-    });
     const contents = [];
-    chapters.forEach((ch, c) => {
-      if (ch.title && !ch.heads.every((h) => h.extra)) contents.push({ title: ch.title, heads: ch.heads.map((h) => plainOf(h.runs)), depth: ch.heads[0].depth || 0, page: ch.page, i: ch.from });
-      for (const h of inner) if (h.i > ch.from && !h.hide && h.i < (starts[c + 1] ?? blocks.length)) contents.push({ title: h.title, depth: (ch.heads[0] ? (ch.heads[0].depth || 0) + 1 : 0), page: h.page, i: h.i, inner: 1 });
-    });
-    const front = only || look.front === 'none' ? 0 : this.front(pdf, contents, look);
     const spots = [];
     const places = [];
-    for (let n = 0; n < front; n++) {
-      spots.push([]);
-      places.push([-1, n]);
-    }
-    pages.forEach((p, n) => {
+    let bodyCount = 0;
+
+    const drawPage = (p, n, nextPage) => {
       this.page(pdf);
       const at = pdf.pages.length - 1;
       if (p.blank) {
         spots.push([]);
         places.push([(places[places.length - 1] || [0])[0], 0]);
+        pdf.seal();
         return;
       }
       pdf.textBegin();
@@ -1646,12 +1595,12 @@ export class Book {
       } else {
         const ch = chapters[p.chapter];
         const G = this.inGreek;
-        const right = G && greekHead(G.title, ch.short === story.title ? '' : ch.short, (n) => greekNumber(n).replace(/ʹ$/, ''));
+        const right = G && greekHead(G.title, ch.short === story.title ? '' : ch.short, (k) => greekNumber(k).replace(/ʹ$/, ''));
         this.runningHead(pdf, at, folio, (G && (G.author || right)) || (look.headLeft === 'author' ? story.author || story.title : story.short || story.title), right || ch.short || story.title);
       }
       const s = p.side ? p.side.flatMap((c, q) => this.printRows(pdf, c, x + q * (this.M + this.gutter), top)) : this.printRows(pdf, p, x, top);
-      if (look.catchword) {
-        const w = this.firstWord(pages[n + 1]);
+      if (look.catchword && nextPage) {
+        const w = this.firstWord(nextPage);
         if (w) this.putWords(pdf, this.one(w, 0, this.S), x + this.F, this.top + (this.N + 0.86) * this.L, 'r');
       }
       pdf.textEnd();
@@ -1660,9 +1609,106 @@ export class Book {
         pdf.ink(look.red);
         for (const [a, y] of pdf.at.touch) pdf.line([[a, y - 0.66 * this.S], [a + 0.05 * this.S, y - 0.08 * this.S]], 0.06 * this.S);
       }
+      pdf.seal();
       spots.push(s);
       places.push(s.length ? [p.first ? p.from : s[0][0], p.first ? 0 : s[0][1]] : [p.from, 0]);
-    });
+    };
+
+    for (let c = 0; c < starts.length; c++) {
+      const from = starts[c];
+      const end = starts[c + 1] ?? blocks.length;
+      const heads = [];
+      let i = from;
+      while (!look.running && i < end && blocks[i].k === 'h' && !blocks[i].speaker && (i === from || blocks[i].join)) heads.push(blocks[i++]);
+      const title = heads.map((h) => plainOf(h.runs)).filter(Boolean).join('. ').replace(/([.:;,?!–—-])\. /g, '$1 ');
+      // (a text that simply begins: its name stands over its first page)
+      const name = !heads.length && c === 0 && from === 0 && !look.running && !only && this.nameOver(end);
+      const opening = heads.length ? this.opening(heads) : name ? this.opening([{ k: 'h', runs: [{ t: name }] }]) : null;
+      if (blocks[i] && blocks[i].k === 'p' && !blocks[i].cls && !blocks[i].align) {
+        blocks[i].lead = heads.length > 0 || c === 0;
+      }
+      if (look.recto && heads.length && bodyCount % 2) {
+        const blank = { blank: 1 };
+        if (streamBody) drawPage(blank, bodyCount, null);
+        else pages.push(blank);
+        bodyCount++;
+      }
+      const told = heads.filter((h) => !/^\s*(?:translated|edited|introduc\p{L}*|übersetzt|herausgegeben|traduit)\s+(?:by|von|par|and|to)\b/iu.test(plainOf(h.runs)));
+      const ch = { title, heads, page: bodyCount, from, short: told.length && told.length < heads.length ? plainOf(told[told.length - 1].runs) : heads.length ? plainOf(heads[heads.length - 1].lvl0 === 3 ? heads[0].runs : heads[heads.length - 1].runs) || title : '' };
+      // (“VII” says nothing over a page: the part it belongs to does, or the book)
+      if (NUMBER.test(ch.short)) {
+        const own = heads.map((h) => plainOf(h.runs)).filter((t) => t && !NUMBER.test(t)).pop();
+        const up = own ? null : chapters.findLast((q) => q.short && !NUMBER.test(q.short) && q.heads[0] && (q.heads[0].depth || 0) < (heads[0].depth || 0));
+        ch.short = own || (up ? up.short : '');
+      }
+      chapters.push(ch);
+      if (ch.title && !ch.heads.every((h) => h.extra)) contents.push({ title: ch.title, heads: ch.heads.map((h) => plainOf(h.runs)), depth: ch.heads[0].depth || 0, page: ch.page, i: ch.from });
+      const first = opening ? Math.max(4, this.N - opening.lines) : this.N;
+      this.chapter(i, end, first, (p, n) => {
+        p.chapter = c;
+        p.first = n === 0 ? opening : null;
+        p.from = n === 0 ? from : p.rows[0] ? p.rows[0].i : i;
+        if (streamBody) {
+          for (const r of p.rows || []) {
+            if (r.head && r.k === 0 && !blocks[r.i].top && !blocks[r.i].speaker && !blocks[r.i].join && r.i > ch.from && !(blocks[r.i].extra || blocks[r.i].quiet)) {
+              contents.push({ title: plainOf(blocks[r.i].runs), depth: ch.heads[0] ? (ch.heads[0].depth || 0) + 1 : 0, page: bodyCount, i: r.i, inner: 1 });
+            }
+          }
+          drawPage(p, bodyCount, null);
+        } else {
+          pages.push(p);
+        }
+        bodyCount++;
+        return only && bodyCount >= only * this.cols;
+      }, opening ? opening.notes : []);
+      if (step) step(c / starts.length);
+      if (only && bodyCount >= only * this.cols) break;
+    }
+    let front = 0;
+    if (streamBody) {
+      if (!only && look.front !== 'none') {
+        const bodyPages = pdf.pages;
+        pdf.pages = [];
+        front = this.front(pdf, contents, look);
+        for (const p of pdf.pages) {
+          pdf.at = p;
+          pdf.seal();
+        }
+        pdf.pages = [...pdf.pages, ...bodyPages];
+        pdf.at = pdf.pages[pdf.pages.length - 1];
+        const fSpots = [];
+        const fPlaces = [];
+        for (let n = 0; n < front; n++) {
+          fSpots.push([]);
+          fPlaces.push([-1, n]);
+        }
+        spots.unshift(...fSpots);
+        places.unshift(...fPlaces);
+      }
+    } else {
+      if (this.cols > 1) {
+        // (columns side by side)
+        const all = pages.splice(0);
+        for (let q = 0; q < all.length; q += this.cols) pages.push({ side: all.slice(q, q + this.cols), chapter: 0, from: all[q].from, rows: all.slice(q, q + this.cols).flatMap((c) => c.rows) });
+      }
+      if (only) pages.length = Math.min(pages.length, only);
+      // headings inside the chapters, for the contents
+      const inner = [];
+      pages.forEach((p, n) => {
+        for (const r of p.rows || []) if (r.head && r.k === 0 && !blocks[r.i].top && !blocks[r.i].speaker && !blocks[r.i].join) inner.push({ i: r.i, lvl: blocks[r.i].lvl, title: plainOf(blocks[r.i].runs), page: n, hide: blocks[r.i].extra || blocks[r.i].quiet });
+      });
+      contents.length = 0;
+      chapters.forEach((ch, c) => {
+        if (ch.title && !ch.heads.every((h) => h.extra)) contents.push({ title: ch.title, heads: ch.heads.map((h) => plainOf(h.runs)), depth: ch.heads[0].depth || 0, page: ch.page, i: ch.from });
+        for (const h of inner) if (h.i > ch.from && !h.hide && h.i < (starts[c + 1] ?? blocks.length)) contents.push({ title: h.title, depth: (ch.heads[0] ? (ch.heads[0].depth || 0) + 1 : 0), page: h.page, i: h.i, inner: 1 });
+      });
+      front = only || look.front === 'none' ? 0 : this.front(pdf, contents, look);
+      for (let n = 0; n < front; n++) {
+        spots.push([]);
+        places.push([-1, n]);
+      }
+      pages.forEach((p, n) => drawPage(p, n, pages[n + 1]));
+    }
     if (!only && pdf.pages.length % 2) {
       this.page(pdf);
       spots.push([]);

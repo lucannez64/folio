@@ -211,6 +211,15 @@ export class Pdf {
   textEnd() {
     this.at.ops.push('ET');
   }
+  /** Compact the current page's ops into bytes so long books don't hold millions of JS strings. */
+  seal() {
+    const p = this.at;
+    if (!p || !p.ops) return;
+    p.raw = enc.encode(p.ops.join('\n'));
+    p.ops = null;
+    p.touch = null;
+    p.st = null;
+  }
 
   /** What is printed from here on is this colour ([r, g, b], 0 … 1). */
   ink(c) {
@@ -346,7 +355,9 @@ export class Pdf {
     }
     const kids = [];
     for (const p of this.pages) {
-      const body = add(await stream(enc.encode(p.ops.join('\n'))));
+      const body = add(await stream(p.raw || enc.encode(p.ops.join('\n'))));
+      p.raw = null;
+      p.ops = null;
       const fonts = [...p.faces].map((e) => `/${e.id} ${e.ref} 0 R`).join(' ');
       const ims = [...p.images].map((e) => `/${e.id} ${e.ref} 0 R`).join(' ');
       kids.push(add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${n2(this.w)} ${n2(this.h)}] /Resources << ${fonts ? `/Font << ${fonts} >>` : ''} ${ims ? `/XObject << ${ims} >>` : ''} >> /Contents ${body} 0 R >>`));
