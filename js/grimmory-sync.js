@@ -265,9 +265,14 @@ export class GrimmorySync {
   // ------------------------------------------------------------------ your place
   /** Was it read on there since? */
   news(g, book) {
-    const there = g.type === 'PDF' ? book.pdfProgress : book.epubProgress;
+    const main = g.type === 'PDF' ? book.pdfProgress : book.epubProgress;
+    const alt = [book.koreaderProgress, book.koboProgress].find((x) => x && x.percentage > 0);
+    const there = main && (main.cfi || main.page || main.percentage) ? main : alt ? { percentage: alt.percentage } : null;
     if (!there) return null;
-    if (g.type === 'PDF') return there.page && there.page !== g.page ? there : null;
+    if (g.type === 'PDF') {
+      if (there.page) return there.page !== g.page ? there : null;
+      return Math.abs((there.percentage || 0) - (g.p || 0)) > 0.5 ? there : null;
+    }
     if (there.cfi ? there.cfi !== g.cfi : !g.cfi && !there.percentage) return there.cfi || there.percentage ? there : null;
     return Math.abs((there.percentage || 0) - (g.p || 0)) > 0.5 ? { ...there, cfi: null } : null; // (by a reader that counts only that)
   }
@@ -330,8 +335,11 @@ export class GrimmorySync {
     }
     // read on there
     let page = null;
-    if (m.g.type === 'PDF') page = realPage(m, Math.min(m.turned || m.pages, there.page));
-    else if (there.percentage >= 99.95) page = m.rtl ? 1 : m.pages;
+    if (m.g.type === 'PDF') {
+      const all = m.turned || m.pages;
+      const p = there.page || Math.max(1, Math.round((all * (there.percentage || 0)) / 100));
+      page = realPage(m, Math.min(all, p));
+    } else if (there.percentage >= 99.95) page = m.rtl ? 1 : m.pages;
     else {
       const at = there.cfi && lettersOf(c.src, there.cfi);
       // (only opened there: it says what stood on its screen, and your place was on it)
