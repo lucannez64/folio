@@ -105,6 +105,7 @@ class App {
     this.marks = new Map();
     this.libraryPaper = loadLibraryPaper(); // the paper of every book that hasn't one of its own
     this.livingWear = loadLivingWear(); // books wear as you read them (an option in Settings)
+    this.perf = localStorage.getItem('folio.perf') === '1';
     this.strongThrough = loadStrongThrough(); // the other side's print shows more than it would (another)
     this.handledCache = new WeakMap();
     this.theme = WALLS.some((w) => w.key === pref('theme', 'light')) ? pref('theme', 'light') : 'light';
@@ -155,7 +156,7 @@ class App {
   // ================================================================= renderer & scene
   initRenderer() {
     const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    r.setPixelRatio(this.perf ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer = r;
@@ -213,7 +214,7 @@ class App {
     this.h = h;
     this.lightRate = 30; // how often a second moving light is drawn; frame() lowers it where the device can't keep up
     this.strain = 0;
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.25); // (another screen, or the browser's own zoom, changes it)
+    const ratio = this.perf ? 1 : Math.min(window.devicePixelRatio || 1, 1.25); // (another screen, or the browser's own zoom, changes it)
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -543,6 +544,15 @@ class App {
     if (!final) return;
     saveLibraryPaper(this.libraryPaper);
     this.repaper();
+  }
+
+  setPerf(on) {
+    this.perf = !!on;
+    try {
+      localStorage.setItem('folio.perf', this.perf ? '1' : '0');
+    } catch {}
+    this.resize();
+    this.invalidate();
   }
 
   setLivingWear(on) {
@@ -1778,7 +1788,7 @@ class App {
     if (document.hidden) return;
     const t = tms / 1000;
     const gap = t - this.lastT;
-    const dt = Math.min(0.05, Math.max(0, gap)) * this.timeScale;
+    const dt = Math.min(0.05, Math.max(0, gap)) * this.timeScale * (this.perf ? 2 : 1);
     this.lastT = t;
     if (this.lightOnly && gap < 1) this.strain += ((gap > 0.025 ? 1 : 0) - this.strain) * 0.08;
     this.lightOnly = false;
@@ -1832,7 +1842,7 @@ class App {
     this.lighting.beforeRender(this.renderer);
     this.lamps.update();
     this.reader.beforeRender(this.renderer, cam);
-    this.stage.render(this.renderer, cam);
+    if (!this.perf) this.stage.render(this.renderer, cam);
     // The page's background is drawn here too, so that every pixel leaves this canvas finished. (A clear canvas over the
     // page would have to ask the browser to add light to it, and not every browser does: some cut it off.)
     this.renderer.setClearColor(this.palette.bg, 1);

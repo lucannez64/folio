@@ -299,7 +299,8 @@ export class PanelUI {
        <div data-pane="app">
          <section><h3>Paper</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div>
-         <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div></section>
+         <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div>
+         <div class="line"><span>Performance mode</span><button type="button" class="switch" id="st-perf" role="switch" aria-checked="${app.perf}" aria-label="Faster rendering, page loads, and animations"></button></div></section>
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>Grimmory</span><button type="button" class="btn" id="st-grim">${esc(grimmory.on ? grimmory.user : 'Sign in')}</button></div></section>
          <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.restore}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
@@ -317,6 +318,11 @@ export class PanelUI {
     through.addEventListener('click', () => {
       app.setStrongThrough(!app.strongThrough);
       through.setAttribute('aria-checked', String(app.strongThrough));
+    });
+    const perf = body.querySelector('#st-perf');
+    perf.addEventListener('click', () => {
+      app.setPerf(!app.perf);
+      perf.setAttribute('aria-checked', String(app.perf));
     });
     body.querySelector('#st-grim').addEventListener('click', () => this.openGrimmory(true));
     body.querySelector('#st-save').addEventListener('click', () => app.backUp());
