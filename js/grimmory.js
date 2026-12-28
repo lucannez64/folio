@@ -176,13 +176,19 @@ export class Grimmory {
     return row.cover && this.s && this.s.access ? `${this.server}/api/v1/media/book/${encodeURIComponent(row.key)}/${full ? 'cover' : 'thumbnail'}?${new URLSearchParams({ v: row.cover, token: this.s.access })}` : '';
   }
 
-  /** Fetch the cover image as a Blob (uses ?token= with no custom headers so CORS preflight isn't triggered). */
+  /** Fetch the cover image as a Blob (falls back to same-origin /_cover/ proxy when /media lacks CORS). */
   async coverBlob(row, { signal } = {}) {
     if (!row.cover) return null;
     await this.token();
-    for (const full of [true, false]) {
-      const url = this.coverUrl(row, full);
-      if (!url) return null;
+    const qs = new URLSearchParams({ v: row.cover, token: this.s.access });
+    const id = encodeURIComponent(row.key);
+    const urls = [
+      this.coverUrl(row, true),
+      `/_cover/book/${id}/cover?${qs}`,
+      `/_cover/book/${id}/thumbnail?${qs}`,
+      this.coverUrl(row, false),
+    ].filter(Boolean);
+    for (const url of urls) {
       const r = await fetch(url, { credentials: 'omit', signal }).catch(() => null);
       if (r && r.ok) return r.blob();
     }
