@@ -33,14 +33,15 @@ export function bookDims(pages, aspect, calRel = 1, from = 1) {
   const ov = 0.36; // board overhang beyond the leaves
   const bt = 0.2; // board thickness
   const jb = 0.3; // half the joint gap between boards at the spine
-  const tp = clamp(0.55 + pages * 0.0082 * calRel, 0.7, 5.6); // text block thickness
+  const rawTp = 0.55 + pages * 0.0082 * calRel;
+  const tp = rawTp <= 5.6 ? Math.max(0.7, rawTp) : clamp(5.6 + Math.log1p((rawTp - 5.6) / 3) * 1.65, 5.6, 10.5); // text block thickness
   const leaves = leavesOf(pages, from);
   const Hc = Hp + 2 * ov;
   const Wc = Wp + ov - jb;
   const T = tp + 2 * bt;
   // the block is rounded and backed: its spine bulges out and its fore-edge is hollow by as much (as modelled
   // in tools/blender/old/folio_book.py), more for a thicker book
-  const rd = clamp(0.11 * tp + 0.1, 0.1, 0.5);
+  const rd = clamp(0.11 * tp + 0.1, 0.1, 0.65);
   const d = { pages, from, aspect, calRel, Hp, Wp, ov, bt, jb, tp, leaves, Hc, Wc, T, rd };
   // the shut spine: its outer extent and its arc (the spine's artwork is laid out for that width)
   const c = spineCurve(d, Math.PI, 0);
