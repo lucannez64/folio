@@ -179,7 +179,8 @@ export class Grimmory {
   /** The file of a book. step(0 … 1) */
   async file(row, { step = () => {}, signal } = {}) {
     const { bookType, fileName, fileSizeKb } = row.file;
-    const r = await this.ask(`/books/${row.key}/content?bookType=${bookType}`, { signal });
+    let r = await this.ask(`/books/${row.key}/content?bookType=${bookType}`, { signal });
+    if (r.status === 404) r = await this.ask(`/books/${row.key}/content`, { signal });
     if (!r.ok) throw new GrimmoryError(`The server says ${r.status}`, r.status);
     const all = +r.headers.get('content-length') || (fileSizeKb || 0) * 1024;
     const parts = [];

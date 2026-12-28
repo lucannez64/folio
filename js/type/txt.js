@@ -1181,7 +1181,7 @@ function done(story) {
 /** Which headings begin a page: chapters of a page or more, not the numbers over short pieces. */
 export function open(story) {
   const { blocks } = story;
-  const deep = Math.max(0, ...blocks.map((b) => (b.k === 'h' && b.open ? b.depth : 0)));
+  const deep = blocks.reduce((m, b) => (b.k === 'h' && b.open && b.depth > m ? b.depth : m), 0);
   const heads = blocks.map((b, i) => (b.k === 'h' && b.open ? i : -1)).filter((i) => i >= 0);
   const size = (a, b) => blocks.slice(a, b).reduce((n, x) => n + (x.runs || []).reduce((m, r) => m + (r.t ? r.t.length : 0), 0), 0);
   const long = heads.map((h, k) => size(h, heads[k + 1] ?? blocks.length));
