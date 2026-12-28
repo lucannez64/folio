@@ -15,7 +15,8 @@
 //
 // A highlight's strokes say which one they are (stroke.ann). Nothing is ever removed there because a book leaves this shelf.
 
-import { grimmory } from './grimmory.js';
+import { fileOf, grimmory } from './grimmory.js';
+import { resetBook } from './textbook.js';
 import { Concordance, cfiOf, cfiOfRange, letterAtPercent, lettersOf, percentAt, settingOf } from './grimmory-places.js';
 import { MARKER_COLORS, TOOL_KIND } from './ink.js';
 import { fromOf, leavesOf, onRight, pageOf, pagesAt, realPage, spreadOf, startOf } from './leaves.js';
@@ -107,7 +108,7 @@ export class GrimmorySync {
     const m = this.live(id);
     if (!m) return;
     if (!(m.g && m.g.who === grimmory.who && m.g.id === +row.key)) {
-      m.g = { id: +row.key, file: row.file.id, type: row.file.bookType, who: grimmory.who, flags: {}, lit: {}, set: settingOf(m) };
+      m.g = { id: +row.key, file: row.file.id, type: row.file.bookType, hash: hashOf(row.file), who: grimmory.who, flags: {}, lit: {}, set: settingOf(m) };
       // (it was here already: its place counts by when it was read, its marks go there too)
       if (m.spread != null && m.spread !== startOf(m)) m.g.moved = m.openedAt || 1;
     }
@@ -180,6 +181,12 @@ export class GrimmorySync {
         const m = this.live(id);
         const b = m && there.get(m.g.id);
         if (!b) continue; // (it isn't there any more: here it stays as it is)
+        const f = fileOf(b);
+        const h = hashOf(f);
+        if (h && !m.g.hash) await this.change(id, (g) => (g.hash = h));
+        else if (m.g.type === 'EPUB' && h && m.g.hash && h !== m.g.hash && id !== open) {
+          await this.updateEpub(id, b, h);
+        }
         if (id === open || m.g.moved || m.g.edited || this.news(m.g, b)) await this.one(id, { marks: id === open || !!m.g.edited, book: b });
       }
     });
@@ -245,6 +252,31 @@ export class GrimmorySync {
       g.at = Date.now();
       if ((g.edited || 0) === since) delete g.edited; // (else more was done meanwhile: that goes next)
     });
+  }
+
+  /** Re-download and re-typeset a linked EPUB whose remote file changed on Grimmory. */
+  async updateEpub(id, book, hash) {
+    const m = this.live(id);
+    if (!m || !m.text || (this.app.reader.isOpen && this.app.reader.meta.id === id)) return;
+    const row = grimmory.row(book);
+    if (!row.file || row.file.bookType !== 'EPUB') return;
+    try {
+      const file = await grimmory.file(row);
+      const cur = this.live(id);
+      if (!cur || (this.app.reader.isOpen && this.app.reader.meta.id === id)) return;
+      await resetBook(cur, (cur.text && cur.text.choice) || {}, { srcFile: file });
+      this.books.delete(id);
+      await this.change(id, (g, now) => {
+        g.hash = hash;
+        g.set = settingOf(now);
+        g.at = Date.now();
+      });
+      if (!this.app.reader.isOpen) await this.app.loadLibrary(id);
+      else this.app.libraryDirty = true;
+      this.app.ui.toast(`${cur.title} updated`, 3200);
+    } catch (e) {
+      console.warn('grimmory updateEpub', m.title, e);
+    }
   }
 
   /** The book beside its EPUB. */
@@ -910,3 +942,4 @@ export class GrimmorySync {
 
 const num = (x) => Math.round(x * 100) / 100;
 const pick = ({ cfi, page, p }) => ({ cfi, page, p });
+const hashOf = (f) => (f && (f.currentHash || f.initialHash || (f.fileSizeKb ? `sz:${f.fileSizeKb}` : ''))) || '';

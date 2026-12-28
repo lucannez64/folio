@@ -233,10 +233,13 @@ export const setAlike = (a, b) => a.pages === b.pages && a.text.style === b.text
  * Set a book anew. ready(): it is about to be changed (the book is to lie still from here on); it gives its meta, and its
  * marks as they are now if it is open. The meta is changed.
  */
-export async function resetBook(meta, choice, { ready = null, step = null } = {}) {
+export async function resetBook(meta, choice, { ready = null, step = null, srcFile = null } = {}) {
   const old = await store.getMade(meta.id);
-  if (!old || !old.src) throw new Error('What this book was made from is missing');
-  const made = await typeset({ key: meta.fingerprint, file: async () => ({ name: old.srcName, bytes: await old.src.arrayBuffer() }), choice }, step);
+  if (!old || (!old.src && !srcFile)) throw new Error('What this book was made from is missing');
+  const src = srcFile || old.src;
+  const srcName = (srcFile && srcFile.name) || old.srcName;
+  const key = srcFile ? `${meta.fingerprint}:${Date.now()}` : meta.fingerprint;
+  const made = await typeset({ key, file: async () => ({ name: srcName, bytes: await src.arrayBuffer() }), choice }, step);
   let marks = null;
   if (ready) ({ meta, marks } = ready());
   const pdf = new Blob([made.pdf], { type: 'application/pdf' });
@@ -268,7 +271,7 @@ export async function resetBook(meta, choice, { ready = null, step = null } = {}
   if (labels) meta.nums = { v: NUMS, labels };
   meta.size = pdf.size;
   meta.text = { ...saidOf(made, choice, said), at: gone.at };
-  await store.resetBook(meta, pdf, { src: old.src, srcName: old.srcName, map: made.map }, gone.marks);
+  await store.resetBook(meta, pdf, { src, srcName, map: made.map }, gone.marks);
 }
 
 /** Has anything been written in it by hand (what is highlighted along the lines goes with the words)? */
