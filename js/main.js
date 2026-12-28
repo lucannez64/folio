@@ -154,8 +154,8 @@ class App {
 
   // ================================================================= renderer & scene
   initRenderer() {
-    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer = r;
@@ -213,7 +213,7 @@ class App {
     this.h = h;
     this.lightRate = 30; // how often a second moving light is drawn; frame() lowers it where the device can't keep up
     this.strain = 0;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2); // (another screen, or the browser's own zoom, changes it)
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.25); // (another screen, or the browser's own zoom, changes it)
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;

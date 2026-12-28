@@ -147,9 +147,14 @@ export class GrimmorySync {
   }
 
   opened(meta) {
-    if (this.mine(meta)) this.sync(meta.id);
+    if (!this.mine(meta)) return;
+    clearTimeout(this.openTimer);
+    this.openTimer = setTimeout(() => {
+      if (this.app.reader.isOpen && this.app.reader.meta && this.app.reader.meta.id === meta.id) this.sync(meta.id);
+    }, 1200);
   }
   closed(meta) {
+    clearTimeout(this.openTimer);
     if (this.mine(meta)) this.sync(meta.id).finally(() => !this.app.reader.isOpen && this.forget());
   }
   forget() {
