@@ -320,8 +320,9 @@ export class GrimmorySync {
   /** Was it read on there since? */
   news(g, book) {
     const main = g.type === 'PDF' ? book.pdfProgress : book.epubProgress;
-    const alt = [book.koreaderProgress, book.koboProgress].find((x) => x && x.percentage > 0);
-    const there = main && (main.cfi || main.page || main.percentage) ? main : alt ? { percentage: alt.percentage } : null;
+    const alt = [book.koreaderProgress, book.koboProgress].find((x) => x && (x.percentage > 0 || (g.type === 'PDF' && /^\d+$/.test(String(x.progress || '')))));
+    const altPage = alt && g.type === 'PDF' && /^\d+$/.test(String(alt.progress || '')) ? +alt.progress : 0;
+    const there = main && (main.cfi || main.page || main.percentage) ? main : alt ? { ...(altPage ? { page: altPage } : {}), percentage: alt.percentage } : null;
     if (!there) return null;
     if (g.type === 'PDF') {
       if (there.page) return there.page !== g.page ? there : null;
