@@ -86,6 +86,7 @@ export class PaperMaps {
     this.far = map(512);
     this.cockle = map(256);
     this.pictures = new Map(); // the last few types' pictures, decoded
+    this.passes = new Map(); // fragment shader → its material
     this.skin = { value: null }; // the colour of a skin, a texture
     this.type = null; // what the maps hold
     this.want = 'wove';
@@ -102,10 +103,10 @@ export class PaperMaps {
     this.pictures.delete(type);
     p ||= (async () => {
       const load = async (name) => {
-        const img = new Image();
-        img.src = `assets/paper/${name}.webp`;
-        await img.decode();
-        return img;
+        // (decoded as it will be uploaded, off the main thread: an <img> is decoded a second time on the way up)
+        const res = await fetch(`assets/paper/${name}.webp`);
+        if (!res.ok) throw new Error(`paper ${name}: ${res.status}`);
+        return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       };
       if (!this.relief(type).mean) return load(type);
       const [img, skin] = await Promise.all([load(type), load(type + '-skin')]);
@@ -186,9 +187,13 @@ export class PaperMaps {
   }
 
   pass(fragmentShader, uniforms, target) {
-    const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+    // (kept: a material let go of takes its program with it, to be compiled again at the next paper)
+    let m = this.passes.get(fragmentShader);
+    if (!m) this.passes.set(fragmentShader, (m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending })));
+    // (its program goes on reading the uniforms it was made with: only their values can be changed)
+    for (const k in uniforms) m.uniforms[k].value = uniforms[k].value;
+    m.uniformsNeedUpdate = true;
     this.draw(m, target);
-    m.dispose();
   }
 
   draw(material, target) {

@@ -166,6 +166,7 @@ class App {
     r.setPixelRatio(this.perf ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
+    r.debug.checkShaderErrors = false; // (asking after each new program holds the page up until it is compiled)
     this.renderer = r;
     this.haze = new Haze(r); // what is out of focus
     this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy());

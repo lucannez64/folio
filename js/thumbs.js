@@ -48,7 +48,12 @@ export class Thumbs {
     small.width = Math.round((HIGH * canvas.width) / canvas.height);
     const x = small.getContext('2d', { willReadFrequently: true }); // (or the whole page would go to the graphics chip for it)
     x.imageSmoothingQuality = 'high';
-    x.drawImage(canvas, 0, 0, small.width, small.height); // (at once: the large one is let go of)
+    if (canvas.bitmap) {
+      // (a page kept from another time comes as a bitmap, rows from the bottom up as the graphics chip wants them)
+      x.translate(0, small.height);
+      x.scale(1, -1);
+    }
+    x.drawImage(canvas.bitmap || canvas, 0, 0, small.width, small.height); // (at once: the large one is let go of)
     const all = await this.thumbsOf();
     if (this.visit !== visit || all.has(n)) return;
     const blob = await canvasToBlob(small, 'image/jpeg', 0.8);
@@ -76,6 +81,7 @@ export class Thumbs {
         },
       });
       await this.keepThumb(n, canvas);
+      canvas.bitmap?.close(); // (a painter's page: only its small picture was wanted)
       return all.get(n) || null;
     } catch {
       return null;
