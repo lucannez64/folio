@@ -233,7 +233,7 @@ export async function renderPageToCanvas(doc, pageNum, boxW, boxH, { background 
   const y1 = part ? Math.min(boxH - oy, Math.ceil(part.y1 * boxH)) : boxH;
   if (x1 - x0 < 16 || y1 - y0 < 16) return null;
   const canvas = makeCanvas(x1 - x0, y1 - y0);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true }); // (not `alpha: false`: letters would get a flat screen's coloured fringes)
+  const ctx = canvas.getContext('2d', { willReadFrequently: IN_WORKER }); // (not `alpha: false`: letters would get a flat screen's coloured fringes)
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.save();

@@ -215,15 +215,19 @@ export function coverPicture(image, aspect) {
   return c;
 }
 
-/** A picture as a binding's artwork: printed on it, nothing pressed in (GPU CanvasTexture, no getImageData readback). */
+/** A picture as a binding's artwork: printed on it, nothing pressed in (alpha 0; a canvas would lose the colours under it). */
 export function printedTexture(canvas, aniso = 8) {
-  const t = new THREE.CanvasTexture(canvas);
+  const { width: W, height: H } = canvas;
+  const from = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  const out = new Uint8Array(from.length);
+  for (let y = 0; y < H; y++) out.set(from.subarray(y * W * 4, (y + 1) * W * 4), (H - 1 - y) * W * 4); // (rows from the bottom up)
+  for (let i = 3; i < out.length; i += 4) out[i] = 0;
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = aniso;
-  t.userData.printed = true;
   t.needsUpdate = true;
   return t;
 }

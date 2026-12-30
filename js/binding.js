@@ -150,8 +150,7 @@ ${ROOM_LIGHT_GLSL}
 uniform vec3 tint;
 uniform float opacity;
 uniform sampler2D art;
-uniform vec2 artPx;
-uniform float artPrinted; // one of its pixels
+uniform vec2 artPx; // one of its pixels
 uniform vec2 artRepeat;
 uniform sampler2D skin;
 #ifdef MERGED
@@ -230,7 +229,7 @@ void main() {
 #endif
   float stamp = 0.0;
 #ifdef STAMPED
-  stamp = a.a * (1.0 - artPrinted);
+  stamp = a.a;
 #endif
 #ifdef BLOCK
   if (past.x + past.y + past.z > 0.0) {
@@ -302,7 +301,6 @@ void main() {
   metal *= 1.0 - 0.7 * miss;
   vec2 slope = (s.rg * 2.0 - 1.0) * ${SLOPE.toFixed(1)} * feel.x * (1.0 - iron * stamp) * (1.0 - flat1);
 #ifdef STAMPED
-  if (artPrinted < 0.5) {
   // the edge of an impression, no finer than what a pixel shows
   vec2 e = max(artPx, fwidth(vUv));
   vec2 d = vec2(texture2D(art, vUv + vec2(e.x, 0.0)).a - texture2D(art, vUv - vec2(e.x, 0.0)).a, texture2D(art, vUv + vec2(0.0, e.y)).a - texture2D(art, vUv - vec2(0.0, e.y)).a);
@@ -311,7 +309,6 @@ void main() {
 #else
   slope -= 0.0035 * d / (2.0 * e * face);
 #endif
-  }
 #endif
 #ifdef YEARS
   // over a cord the skin is stretched smooth, and pressed down on either side of it
@@ -403,7 +400,6 @@ export function makeSkin({ binding = null, color = 0xffffff, map = null, stamped
     opacity: { value: opacity },
     art: { value: map || BLANK },
     artPx: { value: new THREE.Vector2(1 / 768, 1 / 1024) },
-    artPrinted: { value: 0 },
     artRepeat: { value: new THREE.Vector2(...repeat) },
     skin: { value: LEVEL },
     tile: { value: 1 },
@@ -453,5 +449,4 @@ export function setBindingKind(m, kind) {
 export function setBindingArt(m, tex) {
   m.uniforms.art.value = tex || BLANK;
   if (tex && tex.image) m.uniforms.artPx.value.set(1 / tex.image.width, 1 / tex.image.height);
-  if (m.uniforms.artPrinted) m.uniforms.artPrinted.value = tex && tex.userData && tex.userData.printed ? 1 : 0;
 }

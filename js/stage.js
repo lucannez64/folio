@@ -432,9 +432,8 @@ void main() {
     if (!this.stale) return;
     this.stale = false;
     const { width, height } = renderer.domElement;
-    const coarse = this.rush || (this.app && this.app.perf);
-    const small = coarse ? this.coarse : this.fine;
-    const w = Math.max(64, Math.round(Math.min(720, width / 4) / (coarse ? 2 : 1)));
+    const small = this.rush ? this.coarse : this.fine;
+    const w = Math.max(64, Math.round(Math.min(720, width / 4) / (this.rush ? 2 : 1)));
     const h = Math.max(64, Math.round((w * height) / width));
     if (small.width !== w || small.height !== h) small.setSize(w, h);
     [u.tShare.value, u.tMirror.value] = small.textures;

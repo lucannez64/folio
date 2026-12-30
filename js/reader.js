@@ -240,7 +240,7 @@ export class Reader {
         this.doc = doc;
         this.docs = [doc];
         this.readText(doc);
-        // (second worker is hired after the opening animation finishes so it doesn't stutter the swing)
+        if (this.meta.size / d.pages > 24e3) this.moreHands(); // (pictures of pages, then)
         // your place first, then the pages seen while opening
         this.prefetchSpread(this.sTarget, 0);
         this.requestPage(d.from + 1, 1);
@@ -564,13 +564,7 @@ export class Reader {
     this.app.stage.strength = 0;
     this.app.ui.pokeChrome();
     this.app.ui.onOpened && this.app.ui.onOpened();
-    const v = this.visit;
-    setTimeout(() => {
-      if (!this.active || this.visit !== v) return;
-      this.lightStale = true;
-      this.app.invalidate();
-      if (this.meta.size / this.d.pages > 24e3 || this.meta.size < 80e6) this.moreHands();
-    }, 350);
+    this.lightStale = true;
     this.side = this.sideOf(this.sTarget, this.side);
     this.home();
     this.updateBar(); // (one page in view, or both)
@@ -619,19 +613,12 @@ export class Reader {
     const book = this.model;
     const air = this.flights.length || this.lifted || this.fan;
     if (this.meta.rtl) this.turnLight();
-    if (this.openness < 1) {
-      if (this._lightOpen == null) {
-        this._lightOpen = this.openness;
-        book.lightStill(book.hL, book.hR);
-      }
-    } else {
-      this._lightOpen = null;
-      if (this.rigStale || (this.lightStale && !air)) {
-        this.rigStale = this.lightStale = false;
-        book.relight();
-      }
+    if (this.openness < 1) this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
+    else if (this.rigStale || (this.lightStale && !air)) {
+      this.rigStale = this.lightStale = false;
+      book.relight();
     }
-    if (book.job && !air && this.phase === 'reading' && !book.work(this.app.stepping ? 1e9 : 2)) this.app.invalidate();
+    if (book.job && !book.work(this.app.stepping ? 1e9 : air ? 2 : 5)) this.app.invalidate();
   }
 
 
@@ -957,7 +944,7 @@ export class Reader {
     const r = this.paperRes;
     const was = leaf.past;
     const end = this.ends.includes(leaf);
-    leaf.setPast(r && this.active && (k != null || end) ? years.take(k, this.past, r, this.soilFor(k), this.quick || this.app.perf) : null, r ? r.cockleK : 0);
+    leaf.setPast(r && this.active && (k != null || end) ? years.take(k, this.past, r, this.soilFor(k), this.quick) : null, r ? r.cockleK : 0);
     years.release(was);
   }
 

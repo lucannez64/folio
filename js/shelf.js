@@ -452,23 +452,9 @@ export class Shelf {
           if (img) {
             finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
             img.close && img.close();
-          } else if (this.dragging) {
-      const go = () => {
-        if (e.coverState !== 'loading' || !e.mats) return;
-        if (this.dragging) return setTimeout(go, 80);
-        typeset();
-      };
-      setTimeout(go, 80);
-    } else typeset();
+          } else typeset();
         })
         .catch(typeset);
-    } else if (this.dragging) {
-      const go = () => {
-        if (e.coverState !== 'loading' || !e.mats) return;
-        if (this.dragging) return setTimeout(go, 80);
-        typeset();
-      };
-      setTimeout(go, 80);
     } else typeset();
   }
 
@@ -727,7 +713,7 @@ export class Shelf {
       moving = true;
     }
     for (let ri = 0; ri < this.rows.length; ri++) if (this.updateRow(this.rows[ri], ri, dt)) moving = true;
-    if (!this.dragging && this.manageBuilt()) moving = true;
+    if (this.manageBuilt()) moving = true;
     // arranged books glide in from where they stood
     for (const e of this.all.values())
       if (e.off) {
@@ -868,7 +854,7 @@ export class Shelf {
       // (the shelf you look at lets go of covers far from the middle too: before, only other shelves did, so
       // browsing a long shelf kept every cover passed on the GPU)
       if (current && dist < 4.5) this.ensureCover(e);
-      else if (e.coverState === 'ready' && (current ? dist > 30 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
+      else if (e.coverState === 'ready' && (current ? dist > 8 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
     }
 
     // footprints, with a gap between sections

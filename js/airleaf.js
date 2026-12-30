@@ -525,13 +525,8 @@ export class LeafLight {
           const cx = ay * bz - az * by;
           const cy = az * bx - ax * bz;
           const cz = ax * by - ay * bx;
-          const dot = ax * bx + ay * by + az * bz;
-          if (dot > 0.96) {
-            t += (1 + (1 - dot) * 0.3333333) * (cx * nx + cy * ny + cz * nz);
-          } else {
-            const sn = Math.sqrt(cx * cx + cy * cy + cz * cz);
-            if (sn > 1e-6) t += (Math.atan2(sn, dot) / sn) * (cx * nx + cy * ny + cz * nz);
-          }
+          const sn = Math.sqrt(cx * cx + cy * cy + cz * cz);
+          if (sn > 1e-6) t += (Math.atan2(sn, ax * bx + ay * by + az * bz) / sn) * (cx * nx + cy * ny + cz * nz);
         }
         ax = bx;
         ay = by;

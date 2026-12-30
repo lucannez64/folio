@@ -101,8 +101,8 @@ export class Piece {
 
   *light(bulk, rig, glow) {
     const { s } = this;
-    for (let i = 0; i < s.all.length; i += 4) {
-      lightPoints(bulk, rig, s.P, s.N, s.all, i, Math.min(s.all.length, i + 4), s.E, s.F, glow, this.lift);
+    for (let i = 0; i < s.all.length; i += 24) {
+      lightPoints(bulk, rig, s.P, s.N, s.all, i, Math.min(s.all.length, i + 24), s.E, s.F, glow, this.lift);
       yield;
     }
   }
