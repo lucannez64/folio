@@ -229,8 +229,8 @@ export class Pages {
         const t = performance.now();
         const W = Math.round(height * aspect);
         const how = { press: !this.app.perf && press ? { ...press, perCm: height / this.d.Hp } : null };
-        // (a finer one, for a closer look, is painted here: nothing is turning then, and it is to be there at once)
-        const painter = (behind || height <= this.texH || this.meta.lent) && (this.painters[lane] || this.painters[0]);
+        // (the finer ones too: painted here and handed over whole, one stops a leaf that is turning while you're zoomed in)
+        const painter = this.painters[lane] || this.painters[0];
         const keep = height <= this.texH && this.kept;
         const canvas =
           (painter && (await painter.page({ n, W, H: height, ...how, sample: this.sampling(n), right: onRight(this.d.from, n), thumb: this.thumbSize(n), heavy: keep ? HEAVY : 0 }))) ||
