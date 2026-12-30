@@ -238,17 +238,21 @@ const W = 24; // the letters a page is looked for by, at a time
 export async function align(s, pages) {
   const out = [];
   let last = 0;
+  let lastYield = performance.now();
   for (let i = 0; i < pages.length; i++) {
     const p = pages[i];
-    if (i % 24 === 23) await breath();
+    if (performance.now() - lastYield > 6) {
+      await breath();
+      lastYield = performance.now();
+    }
     const w = Math.min(W, p.length);
     let hits = [];
     const look = (to) => {
       hits = [];
       const step = Math.max(8, Math.floor((p.length - w) / 14) || 8);
       for (let k = 0; k + w <= p.length; k += step) {
-        const o = s.slice(last, to).indexOf(p.slice(k, k + w));
-        if (o >= 0) hits.push({ k, o: last + o, d: last + o - k });
+        const o = s.indexOf(p.slice(k, k + w), last);
+        if (o >= 0 && o < to) hits.push({ k, o, d: o - k });
       }
       // what most of them agree on
       const ds = hits.map((h) => h.d).sort((a, b) => a - b);
