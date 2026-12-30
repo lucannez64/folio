@@ -249,10 +249,15 @@ export async function align(s, pages) {
     let hits = [];
     const look = (to) => {
       hits = [];
-      const step = Math.max(8, Math.floor((p.length - w) / 14) || 8);
+      const win = to < s.length ? s.slice(last, to) : null;
+      const step = Math.max(8, Math.floor((p.length - w) / (win !== null ? 14 : 4)) || 8);
       for (let k = 0; k + w <= p.length; k += step) {
-        const o = s.indexOf(p.slice(k, k + w), last);
-        if (o >= 0 && o < to) hits.push({ k, o, d: o - k });
+        const needle = p.slice(k, k + w);
+        const o = win !== null ? win.indexOf(needle) : s.indexOf(needle, last);
+        if (o >= 0) {
+          const at = win !== null ? last + o : o;
+          hits.push({ k, o: at, d: at - k });
+        }
       }
       // what most of them agree on
       const ds = hits.map((h) => h.d).sort((a, b) => a - b);

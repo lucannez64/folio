@@ -338,15 +338,25 @@ export class LightField {
     }
     const np = this._np;
     const S = (this._s ||= new Float32Array(m * 8));
+    const KW = (this._kw ||= new Float32Array(m * m));
+    const PA = (this._pa ||= new Int32Array(m * m));
+    const PB = (this._pb ||= new Int32Array(m * m));
+    const e02 = e0 * e0;
+    const e12 = e1 * e1;
+    for (let w = 0; w < np; w++) {
+      const q = P[w];
+      const i = (q / m) | 0;
+      PA[w] = i * 8;
+      PB[w] = (q - i * m) * 8;
+      const d2 = KD[q] * KD[q];
+      KW[w] = K[q] * 0.5 * (e0 / Math.sqrt(e02 + d2) + e1 / Math.sqrt(e12 + d2));
+    }
     for (let n = 0; n < 4; n++) {
       S.fill(0);
       for (let w = 0; w < np; w++) {
-        const q = P[w];
-        const i = (q / m) | 0;
-        const a = i * 8;
-        const b = (q - i * m) * 8;
-        const d = KD[q];
-        const k = K[q] * 0.5 * (e0 / Math.sqrt(e0 * e0 + d * d) + e1 / Math.sqrt(e1 * e1 + d * d));
+        const a = PA[w];
+        const b = PB[w];
+        const k = KW[w];
         S[a] += k * T[b];
         S[a + 1] += k * T[b + 1];
         S[a + 2] += k * T[b + 2];
