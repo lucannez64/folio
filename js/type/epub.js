@@ -129,7 +129,8 @@ function sizeOf(b) {
 const name = (s, as = '') => s.split(/\s*;\s*/).filter(Boolean).map((x) => person(x, as)).join(', ');
 
 /** The whole book. size(bytes, type) → { w, h, … } for a picture, or null (pictures.js). */
-export async function readEpub(bytes, { picture = async () => null, step = null } = {}) {
+// (upTo: only its beginning, so many characters of it and on to the end of that file; story.partial when more follows)
+export async function readEpub(bytes, { picture = async () => null, step = null, upTo = 0 } = {}) {
   const { zip, opf, opfAt, items, meta } = await openEpub(bytes);
   const story = { ...meta, blocks: [], notes: new Map(), images: new Map(), rights: [] };
   story.others = meta.others.map(([, n]) => n);
@@ -141,6 +142,7 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
   const css = new Map();
   const spine = all(one(opf, 'spine') || opf, 'itemref').filter((r) => r.a.linear !== 'no').map((r) => items.get(r.a.idref)).filter((x) => x && /html|xml/.test(x.type));
   const aside = [...items.values()].filter((x) => /xhtml|html/.test(x.type) && !spine.includes(x));
+  let length = 0;
   for (const it of [...spine, ...aside]) {
     const src = await zip.text(it.href);
     if (!src) continue;
@@ -163,6 +165,10 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
     }
     body.d = d;
     docs.push(d);
+    if (upTo && d.read && it !== spine[spine.length - 1] && (length += textOf(body).length) > upTo) {
+      story.partial = true;
+      break;
+    }
   }
 
   // (made by The Greek Library from a file of its own: read as that)
@@ -181,7 +187,9 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
 
   // (letters a book had no type for, and had drawn: they stand in the line like the others)
   story.tiny = new Set();
-  for (const n of zip.names) {
+  // (of a beginning only the pictures it shows are looked at)
+  const shown = story.partial && new Set(docs.flatMap((d) => [...walk(d.body)].filter((n) => n.tag === 'img' || n.tag === 'image').map((n) => join(d.href, n.a.src || n.a['xlink:href'] || n.a.href || '')[0])));
+  for (const n of shown ? zip.names.filter((x) => shown.has(x)) : zip.names) {
     if (!/\.(jpe?g|png|gif)$/i.test(n) || zip.size(n) > 9000) continue;
     const d = sizeOf((await zip.read(n)) || new Uint8Array());
     if (d && d.h <= 40 && d.w <= 420 && d.h >= 5) story.tiny.add(n);

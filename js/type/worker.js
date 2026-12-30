@@ -67,7 +67,9 @@ function picture(bytes, type) {
 
 // ------------------------------------------------------------------ the books at hand
 const stories = new Map(); // key → story, the last few
-async function storyOf(key, file, step) {
+const BEGINNING = 30000; // characters: what a book is opened on while the whole of it is set
+async function storyOf(name, file, step, first) {
+  const key = first ? `${name}:first` : name;
   let s = stories.get(key);
   if (!s) {
     if (!file) return null;
@@ -79,7 +81,7 @@ async function storyOf(key, file, step) {
     const plain = zipped ? '' : decodeText(bytes);
     // (the plays, line by line: scenes.js)
     if (!haveScenes() && (zipped || /[\u1f00-\u1fff]/.test(plain.slice(0, 200000)))) await text('scenes').then(setScenes, () => {});
-    s = zipped ? await readEpub(bytes, { picture, step }) : readPlain(plain, file.name);
+    s = zipped ? await readEpub(bytes, { picture, step, upTo: first ? BEGINNING : 0 }) : readPlain(plain, file.name);
     s.kind = zipped ? 'epub' : 'txt';
     if (!s.blocks.length) throw new Error('empty');
   }
@@ -135,8 +137,8 @@ function firstFirst({ pdf, front }) {
   pdf.leftward = true;
 }
 
-async function set({ key, file, choice, only = 0, cover = false, plain = false }, step) {
-  const story = await storyOf(key, file, (x) => step(0.3 * x));
+async function set({ key, file, choice, only = 0, cover = false, plain = false, first = false }, step) {
+  const story = await storyOf(key, file, (x) => step(0.3 * x), first);
   if (!story) return { need: true };
   const look = lookFor(choice || {}, story);
   const { type, hyphens } = await prepare(look, story, { bin, text });
@@ -148,6 +150,7 @@ async function set({ key, file, choice, only = 0, cover = false, plain = false }
   return {
     pdf,
     pages: made.pages,
+    ...(story.partial && { partial: true }),
     front: made.front,
     rtl: !!made.rtl,
     style: look.id,

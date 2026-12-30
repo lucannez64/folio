@@ -65,12 +65,12 @@ export function abandon() {
 // One book at a time, for one that is likely to be opened next (grimmory-shelves.js): it is kept until makeBook takes it.
 let early = null; // { key, done, settled, step }
 
-export async function typesetAhead(file) {
+export async function typesetAhead(file, first = false) {
   const bytes = await file.arrayBuffer();
   const key = await printOf(bytes);
   if (early?.key === key || waiting.size) return; // (never in the way of what is wanted now)
-  const it = (early = { key, settled: false, step: null });
-  it.done = typeset({ key, file: { name: file.name, bytes }, choice: newChoice(), cover: true }, (x) => it.step?.(x))
+  const it = (early = { key, first, settled: false, step: null });
+  it.done = typeset({ key, file: { name: file.name, bytes }, choice: newChoice(), cover: true, first }, (x) => it.step?.(x))
     .catch(() => null)
     .finally(() => (it.settled = true));
 }
@@ -83,7 +83,7 @@ export function dropAhead() {
 
 /** As typeset, but what was set ahead of the same book is taken. */
 export async function typesetOrTake(job, step = null) {
-  if (early?.key === job.key) {
+  if (early?.key === job.key && early.first === !!job.first) {
     const it = early;
     early = null;
     it.step = step;
@@ -97,9 +97,9 @@ export async function typesetOrTake(job, step = null) {
  * Set a book: { pdf (bytes), pages, front, rtl, style, sheet, map, about, cover }. key: what it is kept by at the case;
  * file: { name, bytes } or () => that, when it has to be read (again).
  */
-export async function typeset({ key, file, choice, only = 0, cover = false }, step = null) {
-  let done = await ask({ key, file: typeof file === 'function' ? null : file, choice, only, cover }, step);
-  if (done.need) done = await ask({ key, file: await file(), choice, only, cover }, step);
+export async function typeset({ key, file, choice, only = 0, cover = false, first = false }, step = null) {
+  let done = await ask({ key, file: typeof file === 'function' ? null : file, choice, only, cover, first }, step);
+  if (done.need) done = await ask({ key, file: await file(), choice, only, cover, first }, step);
   return done;
 }
 

@@ -14,6 +14,9 @@ import * as store from './store.js';
 const PAGE = 60;
 const DWELL = 1000; // ms: a book in front so long is likely the next to be opened
 const AHEAD_MB = 25; // (larger ones are fetched when you ask for them)
+
+// A book you haven't begun there may open on its beginning. One you have is set whole first: your place may be anywhere.
+const inParts = (row) => !row.read;
 const DROPPED = 'grimmory.dropped'; // (books you took off the shelf: they don't come back by themselves)
 
 const plain = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -100,7 +103,7 @@ export class GrimmoryShelves {
     const stop = new AbortController();
     const early = (this.early = { id: m.id, step: null, stop });
     early.file = grimmory.file(row, { signal: stop.signal, step: (p) => early.step?.(p) });
-    early.file.then((file) => this.early === early && isText(file) && typesetAhead(file)).catch(() => {});
+    early.file.then((file) => this.early === early && isText(file) && typesetAhead(file, inParts(row))).catch(() => {});
   }
   dropEarly() {
     if (!this.early) return;
@@ -173,11 +176,36 @@ export class GrimmoryShelves {
         if (fresh.length) app.ui.toast(`${fresh.length === 1 ? '1 book' : `${fresh.length} books`} from Grimmory on your shelves`, 4000);
       }
       for (const [m, row] of found) if (row.file) await app.grimmory.link(m.id, row);
+      const rows = new Map(libs.flatMap((l) => l.rows).map((r) => [sourceOf(r), r]));
+      for (const m of app.metas.filter((x) => x.partial)) this.finish(m.id, rows.get(m.source));
       this.covers();
     } catch (e) {
       console.warn('grimmory shelves', e);
     } finally {
       this.filling = false;
+    }
+  }
+
+  /** A book opened on its beginning: set the whole of it, and let that take its place, open or not, where you are. */
+  async finish(id, row) {
+    const app = this.app;
+    if (this.finishing?.has(id)) return;
+    (this.finishing ||= new Set()).add(id);
+    try {
+      // (not while it is still on its way open)
+      while (app.pending?.id === id || (app.reader.isOpen && app.reader.phase !== 'reading')) await new Promise((r) => setTimeout(r, 200));
+      const meta = () => app.metas.find((m) => m.id === id);
+      if (!meta()?.partial) return;
+      await app.resetText(id, meta().text?.choice || {});
+      const m = app.reader.isOpen && app.reader.meta.id === id ? app.reader.meta : meta();
+      if (!m) return;
+      delete m.partial;
+      await store.putBook(m);
+      if (row && row.file) await app.grimmory.link(id, row);
+    } catch (e) {
+      console.warn('grimmory rest of the book', e);
+    } finally {
+      this.finishing.delete(id);
     }
   }
 
@@ -230,7 +258,7 @@ export class GrimmoryShelves {
       } else this.dropEarly();
       file ||= await grimmory.file(row, { step: (p) => say(p) });
       const res = await importFiles([file], app.metas.filter((m) => m.id !== was.id), (i, n, name) => say(name ? 0.02 : (i + 0.5) / n, 'Setting the pages of'), {
-        about: { source: sourceOf(row), title: row.title, author: row.author, sure: true, step: () => {} },
+        about: { source: sourceOf(row), title: row.title, author: row.author, sure: true, first: inParts(row), step: () => {} },
         shelf: was.shelf,
         shelfName: was.shelfName,
       });
@@ -253,11 +281,14 @@ export class GrimmoryShelves {
       } else await app.loadLibrary(meta.id);
       // (syncs go one after another, and others may be ahead: it doesn't wait long for its own, which turns to your place
       // when it gets there)
-      const linked = app.grimmory.link(meta.id, row).catch((e) => console.warn('grimmory link', was.title, e));
-      await Promise.race([linked, new Promise((r) => setTimeout(r, 1500))]);
+      if (!meta.partial) {
+        const linked = app.grimmory.link(meta.id, row).catch((e) => console.warn('grimmory link', was.title, e));
+        await Promise.race([linked, new Promise((r) => setTimeout(r, 1500))]);
+      }
       this.early = null;
       app.ui.hideToast();
       if (!busy && !app.reader.active) app.openBookById(meta.id, at);
+      if (meta.partial) this.finish(meta.id, row);
     } catch (e) {
       console.warn('grimmory fetch', was.title, e);
       app.ui.toast(`${was.title}: ${e.message}`, 5000);

@@ -56,7 +56,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
           else twins.push({ meta: fresh.get(fp), file, at: { addedAt: Date.now() + i, ...(order != null ? { order: order + i } : {}) } });
           continue;
         }
-        const { meta, pdf, cover, made } = await makeBook(file, buf, fp, (x) => onProgress && onProgress(i + x - 0.5, list.length, file.name));
+        const { meta, pdf, cover, made } = await makeBook(file, buf, fp, (x) => onProgress && onProgress(i + x - 0.5, list.length, file.name), about && about.first);
         Object.assign(meta, { addedAt: Date.now() + i, ...(about && { source: about.source }), ...(about && about.title && about.sure && { title: curly(about.title) }), ...(about && about.author && (about.sure || !meta.author) && { author: about.author }), shelf, shelfName, section: (shelf && sectionFor && sectionFor(file)) || null, ...(order != null ? { order: order + i } : {}) });
         await store.addBook(meta, pdf, cover, made);
         fresh.set(fp, meta);
@@ -162,10 +162,10 @@ async function namePages(meta, doc) {
 }
 
 /** A text or an EPUB becomes a book: → { meta, pdf, cover (Blobs), made (what it is kept with) }. */
-async function makeBook(file, buf, fingerprint, step) {
+async function makeBook(file, buf, fingerprint, step, first = false) {
   const choice = newChoice();
   const src = new Blob([buf], { type: /\.epub$/i.test(file.name) ? 'application/epub+zip' : 'text/plain' });
-  const made = await typesetOrTake({ key: fingerprint, file: { name: file.name, bytes: buf }, choice, cover: true }, step);
+  const made = await typesetOrTake({ key: fingerprint, file: { name: file.name, bytes: buf }, choice, cover: true, first }, step);
   const pdf = new Blob([made.pdf], { type: 'application/pdf' });
   const doc = await openPdf(made.pdf);
   try {
@@ -204,6 +204,7 @@ async function makeBook(file, buf, fingerprint, step) {
       toneV: TONE_V,
       inner: 1,
       text: saidOf(made, choice),
+      ...(made.partial && { partial: true }), // (only its beginning yet: grimmory-shelves.js sets the rest)
       ...(made.rtl ? { rtl: true } : {}),
     };
     meta.spread = startOf(meta);
