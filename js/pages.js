@@ -225,7 +225,7 @@ export class Pages {
         if (this.visit !== visit || !this.doc) throw new Error('stale');
         const t = performance.now();
         const W = Math.round(height * aspect);
-        const how = { press: press && { ...press, perCm: height / this.d.Hp } };
+        const how = { press: !this.app.perf && press ? { ...press, perCm: height / this.d.Hp } : null };
         // (a finer one, for a closer look, is painted here: nothing is turning then, and it is to be there at once)
         const painter = (behind || height <= this.texH || this.meta.lent) && (this.painters[lane] || this.painters[0]);
         const keep = height <= this.texH && this.kept;

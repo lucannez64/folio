@@ -553,6 +553,7 @@ export class Reader {
     d.dive += (to - d.dive) * (1 - Math.exp(-dt * 7));
     if (Math.abs(d.dive - to) < 0.004) d.dive = to;
     this.lightStale = true;
+    if (this.meta.size < 80e6) this.moreHands();
     return true;
   }
 
@@ -565,6 +566,7 @@ export class Reader {
     this.app.ui.pokeChrome();
     this.app.ui.onOpened && this.app.ui.onOpened();
     this.lightStale = true;
+    if (this.meta.size < 80e6) this.moreHands();
     this.side = this.sideOf(this.sTarget, this.side);
     this.home();
     this.updateBar(); // (one page in view, or both)
@@ -1136,6 +1138,7 @@ export class Reader {
     this.syncFlags();
     this.home();
     this.lightStale = true;
+    if (this.meta.size < 80e6) this.moreHands();
     this.prefetchSpread(this.s, 0);
     this.updateBar();
     this.app.invalidate();
