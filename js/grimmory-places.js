@@ -43,7 +43,7 @@ export function lettersAt(s) {
   return { f, at };
 }
 
-const breath = () => new Promise((ok) => setTimeout(ok));
+const breath = () => new Promise((ok) => setTimeout(ok, 16));
 
 // ------------------------------------------------------------------ the EPUB
 const join = (base, href) => {
@@ -74,6 +74,7 @@ export async function readEpub(blob) {
   const parts = [];
   let s = '';
   let before = 0;
+  let lastYield = performance.now();
   for (let i = 0; i < refs.length; i++) {
     const item = items.get(refs[i].getAttribute('idref'));
     if (!item) continue;
@@ -104,7 +105,10 @@ export async function readEpub(blob) {
     }
     s += bits.join('');
     part.b = s.length;
-    if (i % 8 === 7) await breath();
+    if (performance.now() - lastYield > 6) {
+      await breath();
+      lastYield = performance.now();
+    }
   }
   return { s, parts, total: before };
 }

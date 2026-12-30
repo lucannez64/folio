@@ -155,7 +155,7 @@ export class GrimmorySync {
   }
   closed(meta) {
     clearTimeout(this.openTimer);
-    if (this.mine(meta)) this.sync(meta.id).finally(() => !this.app.reader.isOpen && this.forget());
+    if (this.mine(meta)) this.sync(meta.id);
   }
   forget() {
     for (const c of this.books.values()) c.rest();
