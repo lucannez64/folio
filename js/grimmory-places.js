@@ -43,7 +43,11 @@ export function lettersAt(s) {
   return { f, at };
 }
 
-const breath = () => new Promise((ok) => setTimeout(ok, 16));
+const breath = () => {
+  const a = typeof window !== 'undefined' && window.folio;
+  const busy = a && (a.shelf?.dragging || a.reader?.flights?.length || a.reader?.phase === 'opening' || a.reader?.phase === 'closing');
+  return new Promise((ok) => setTimeout(ok, busy ? 48 : 16));
+};
 
 // ------------------------------------------------------------------ the EPUB
 const join = (base, href) => {
@@ -307,11 +311,27 @@ export class Concordance {
     if (!text || text.length !== this.pages) {
       const doc = await this.pdf();
       text = [];
-      for (let n = 1; n <= this.pages; n++) text.push(await readPage(doc, n).then((t) => t.str, () => ''));
+      let t = performance.now();
+      for (let n = 1; n <= this.pages; n++) {
+        text.push(await readPage(doc, n).then((x) => x.str, () => ''));
+        if (performance.now() - t > 6) {
+          await breath();
+          t = performance.now();
+        }
+      }
       notes.putText(this.id, text);
     }
     this.order = text.map((_, i) => (this.rtl ? this.pages - i : i + 1)); // the pages as they are read
-    this.at = await align(this.src.s, this.order.map((n) => letters(text[n - 1] || '')));
+    const folded = [];
+    let t = performance.now();
+    for (let i = 0; i < this.order.length; i++) {
+      folded.push(letters(text[this.order[i] - 1] || ''));
+      if (performance.now() - t > 6) {
+        await breath();
+        t = performance.now();
+      }
+    }
+    this.at = await align(this.src.s, folded);
     return this;
   }
 
