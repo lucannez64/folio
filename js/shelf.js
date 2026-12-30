@@ -742,7 +742,7 @@ export class Shelf {
     const gone = Math.abs(this.p - this.pWas) + 4 * Math.abs(this.rowPos - this.rowWas);
     this.pWas = this.p;
     this.rowWas = this.rowPos;
-    if (this.app.stage) this.app.stage.rushing = moving || this.dragging;
+    if (this.app.stage) this.app.stage.rushing = dt > 0 && gone > 4 * dt;
     this.layBoxes(moving);
     return moving || this.dragging;
   }

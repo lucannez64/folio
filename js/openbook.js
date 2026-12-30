@@ -415,11 +415,7 @@ export class OpenBook {
     this.pockets.domeK = domeK.value.toArray();
     this.pockets.keyK = keyK.value.y;
     lightUniforms.alone.value = sheets.length > 1 ? 0 : 1;
-    this._flyTick = (this._flyTick || 0) + 1;
-    if (sheets.length !== this._flyCount || this._flyTick % 2 === 1) {
-      this._flyCount = sheets.length;
-      this.pockets.update(sheets, this.shape, this.tops, this.glow);
-    }
+    this.pockets.update(sheets, this.shape, this.tops, this.glow);
     this.shade.render(renderer, sheets, this.rest, this.level);
   }
 

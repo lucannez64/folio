@@ -622,7 +622,7 @@ export class Reader {
     if (this.openness < 1) {
       if (this._lightOpen == null) {
         this._lightOpen = this.openness;
-        this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
+        book.lightStill(book.hL, book.hR);
       }
     } else {
       this._lightOpen = null;
