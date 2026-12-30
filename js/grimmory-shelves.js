@@ -6,11 +6,14 @@
 import { grimmory, sourceOf } from './grimmory.js';
 import { newShelfId, saveShelves } from './arrange.js';
 import { importFiles } from './library.js';
+import { dropAhead, isText, typesetAhead } from './textbook.js';
 import { chooseLook } from './textures.js';
 import { COVER_V } from './cover.js';
 import * as store from './store.js';
 
 const PAGE = 60;
+const DWELL = 1000; // ms: a book in front so long is likely the next to be opened
+const AHEAD_MB = 25; // (larger ones are fetched when you ask for them)
 const DROPPED = 'grimmory.dropped'; // (books you took off the shelf: they don't come back by themselves)
 
 const plain = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -77,6 +80,33 @@ export class GrimmoryShelves {
   constructor(app) {
     this.app = app;
     this.fetching = new Set();
+    this.early = null; // the file of a book in front, fetched before it's asked for: { id, file, step, stop }
+    this.front = null;
+    setInterval(() => this.lookAhead(), 250);
+  }
+
+  /** A book that isn't here has stood in front for a moment: fetch and set it now, so it opens sooner. Nothing is kept. */
+  lookAhead() {
+    const app = this.app;
+    if (!grimmory.on || app.reader.active || app.bookcase.on || document.hidden || this.fetching.size || navigator.connection?.saveData) return;
+    const e = app.shelf.entries[app.shelf.selected];
+    const m = e && e.meta;
+    if (!m || Math.abs(app.shelf.p - app.shelf.selected) > 0.05) return void (this.front = null);
+    if (this.front?.id !== m.id) return void (this.front = { id: m.id, since: performance.now() });
+    if (performance.now() - this.front.since < DWELL || this.early?.id === m.id) return;
+    const row = m.remote && m.remote.row;
+    if (!row || !row.file || row.file.fileSizeKb > AHEAD_MB * 1024) return;
+    this.dropEarly();
+    const stop = new AbortController();
+    const early = (this.early = { id: m.id, step: null, stop });
+    early.file = grimmory.file(row, { signal: stop.signal, step: (p) => early.step?.(p) });
+    early.file.then((file) => this.early === early && isText(file) && typesetAhead(file)).catch(() => {});
+  }
+  dropEarly() {
+    if (!this.early) return;
+    this.early.stop.abort();
+    this.early = null;
+    dropAhead();
   }
 
   /** Put on the shelves whatever is there and not here. again: also what you had taken off. */
@@ -193,7 +223,12 @@ export class GrimmoryShelves {
     const say = (p, doing = 'Fetching') => app.ui.toast(`${doing} ${was.title}`, 600000, p);
     try {
       say(0.02);
-      const file = await grimmory.file(row, { step: (p) => say(p) });
+      let file = null;
+      if (this.early?.id === was.id) {
+        this.early.step = say;
+        file = await this.early.file.catch(() => null);
+      } else this.dropEarly();
+      file ||= await grimmory.file(row, { step: (p) => say(p) });
       const res = await importFiles([file], app.metas.filter((m) => m.id !== was.id), (i, n, name) => say(name ? 0.02 : (i + 0.5) / n, 'Setting the pages of'), {
         about: { source: sourceOf(row), title: row.title, author: row.author, sure: true, step: () => {} },
         shelf: was.shelf,
@@ -220,6 +255,7 @@ export class GrimmoryShelves {
       // when it gets there)
       const linked = app.grimmory.link(meta.id, row).catch((e) => console.warn('grimmory link', was.title, e));
       await Promise.race([linked, new Promise((r) => setTimeout(r, 1500))]);
+      this.early = null;
       app.ui.hideToast();
       if (!busy && !app.reader.active) app.openBookById(meta.id, at);
     } catch (e) {

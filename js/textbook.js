@@ -61,6 +61,38 @@ export function abandon() {
   quit();
 }
 
+// ------------------------------------------------------------------ set before it is asked for
+// One book at a time, for one that is likely to be opened next (grimmory-shelves.js): it is kept until makeBook takes it.
+let early = null; // { key, done, settled, step }
+
+export async function typesetAhead(file) {
+  const bytes = await file.arrayBuffer();
+  const key = await printOf(bytes);
+  if (early?.key === key || waiting.size) return; // (never in the way of what is wanted now)
+  const it = (early = { key, settled: false, step: null });
+  it.done = typeset({ key, file: { name: file.name, bytes }, choice: newChoice(), cover: true }, (x) => it.step?.(x))
+    .catch(() => null)
+    .finally(() => (it.settled = true));
+}
+
+/** What was set ahead isn't wanted: another book's turn. */
+export function dropAhead() {
+  if (early && !early.settled && waiting.size === 1) abandon();
+  early = null;
+}
+
+/** As typeset, but what was set ahead of the same book is taken. */
+export async function typesetOrTake(job, step = null) {
+  if (early?.key === job.key) {
+    const it = early;
+    early = null;
+    it.step = step;
+    const done = await it.done;
+    if (done) return done;
+  } else dropAhead();
+  return typeset(job, step);
+}
+
 /**
  * Set a book: { pdf (bytes), pages, front, rtl, style, sheet, map, about, cover }. key: what it is kept by at the case;
  * file: { name, bytes } or () => that, when it has to be read (again).

@@ -11,7 +11,7 @@ import { readsLeft, turnAround } from './turned.js';
 import * as store from './store.js';
 import { COVER_V, analyseCover, coverCut, judgeCover } from './cover.js';
 import { loadPdf } from './pdfcrypt.js';
-import { coverOf, isText, newChoice, printOf, saidOf, typeset } from './textbook.js';
+import { coverOf, isText, newChoice, printOf, saidOf, typesetOrTake } from './textbook.js';
 
 function newId() {
   return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -165,7 +165,7 @@ async function namePages(meta, doc) {
 async function makeBook(file, buf, fingerprint, step) {
   const choice = newChoice();
   const src = new Blob([buf], { type: /\.epub$/i.test(file.name) ? 'application/epub+zip' : 'text/plain' });
-  const made = await typeset({ key: fingerprint, file: { name: file.name, bytes: buf }, choice, cover: true }, step);
+  const made = await typesetOrTake({ key: fingerprint, file: { name: file.name, bytes: buf }, choice, cover: true }, step);
   const pdf = new Blob([made.pdf], { type: 'application/pdf' });
   const doc = await openPdf(made.pdf);
   try {
