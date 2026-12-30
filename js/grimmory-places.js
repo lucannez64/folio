@@ -63,6 +63,41 @@ const clean = (href) => {
   }
 };
 
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function fastBodyLetters(text) {
+  const m = text.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+  let body = m ? m[1] : text;
+  body = body
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(?:#x([0-9a-f]+)|#([0-9]+)|([a-z]+));/gi, (_, hx, dec, nm) => {
+      if (hx) return String.fromCodePoint(parseInt(hx, 16));
+      if (dec) return String.fromCodePoint(parseInt(dec, 10));
+      return ENT[nm.toLowerCase()] ?? ' ';
+    });
+  return letters(body);
+}
+
+/** Lazily parse a single chapter's DOM only when resolving or emitting a CFI inside it. */
+function ensurePartDoc(part) {
+  if (part.doc || !part.raw) return;
+  let doc = new DOMParser().parseFromString(part.raw, 'application/xhtml+xml');
+  if (doc.querySelector('parsererror') || !doc.documentElement) doc = new DOMParser().parseFromString(part.raw, 'text/html');
+  part.doc = doc;
+  const body = doc.body || doc.querySelector('body') || doc.documentElement;
+  const walk = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION);
+  let at = part.a;
+  part.nodes = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (/^(?:script|style)$/i.test(n.parentNode.localName)) continue;
+    const f = letters(n.nodeValue);
+    if (!f) continue;
+    part.nodes.push({ n, a: at, b: at + f.length });
+    at += f.length;
+  }
+}
+
 /** An EPUB's words: { s (all its letters), parts: [{ cfi, doc, href, a, b (its letters), nodes, size, before }], total } */
 export async function readEpub(blob) {
   const zip = unzip(new Uint8Array(await blob.arrayBuffer()));
@@ -76,7 +111,8 @@ export async function readEpub(blob) {
   if (!refs.length) throw new Error('no spine');
   const cfis = CFI.fromElements(refs);
   const parts = [];
-  let s = '';
+  const chunks = [];
+  let len = 0;
   let before = 0;
   let lastYield = performance.now();
   for (let i = 0; i < refs.length; i++) {
@@ -85,36 +121,25 @@ export async function readEpub(blob) {
     const path = join(base, clean(item.getAttribute('href') || ''));
     const type = item.getAttribute('media-type') || '';
     const linear = refs[i].getAttribute('linear') !== 'no';
-    const part = { cfi: cfis[i], href: item.getAttribute('href'), a: s.length, b: s.length, nodes: [], doc: null, before, size: linear ? zip.size(path) : 0 };
+    const part = { cfi: cfis[i], href: item.getAttribute('href'), a: len, b: len, nodes: [], doc: null, raw: null, before, size: linear ? zip.size(path) : 0 };
     before += part.size;
     parts.push(part);
     if (!/html|xml/.test(type) || /svg/.test(type)) continue;
     const text = await zip.text(path);
     if (!text) continue;
-    // (as Grimmory's reader does: as XHTML, and as HTML where that fails)
-    let doc = new DOMParser().parseFromString(text, 'application/xhtml+xml');
-    if (doc.querySelector('parsererror') || !doc.documentElement) doc = new DOMParser().parseFromString(text, 'text/html');
-    part.doc = doc;
-    const body = doc.body || doc.querySelector('body') || doc.documentElement;
-    const walk = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION);
-    const bits = [];
-    let at = s.length;
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (/^(?:script|style)$/i.test(n.parentNode.localName)) continue;
-      const f = letters(n.nodeValue);
-      if (!f) continue;
-      part.nodes.push({ n, a: at, b: at + f.length });
-      bits.push(f);
-      at += f.length;
+    part.raw = text;
+    const f = fastBodyLetters(text);
+    if (f) {
+      chunks.push(f);
+      len += f.length;
+      part.b = len;
     }
-    s += bits.join('');
-    part.b = s.length;
     if (performance.now() - lastYield > 4) {
       await new Promise((r) => setTimeout(r, 16));
       lastYield = performance.now();
     }
   }
-  return { s, parts, total: before };
+  return { s: chunks.join(''), parts, total: before };
 }
 
 const seek = (list, test) => {
@@ -132,9 +157,13 @@ function spotOf(src, o) {
   src.full ||= src.parts.filter((p) => p.b > p.a);
   const part = src.full[seek(src.full, (p) => p.b <= o)];
   if (!part) return null;
-  const node = part.nodes[seek(part.nodes, (n) => n.b <= o)];
+  ensurePartDoc(part);
+  if (!part.nodes.length) return null;
+  const clamped = Math.min(o, part.nodes[part.nodes.length - 1].b - 1);
+  const node = part.nodes[seek(part.nodes, (n) => n.b <= clamped)];
+  if (!node) return null;
   const { at } = lettersAt(node.n.nodeValue);
-  const i = at[o - node.a];
+  const i = at[clamped - node.a];
   return { part, n: node.n, i, end: i + String.fromCodePoint(node.n.nodeValue.codePointAt(i)).length };
 }
 
@@ -171,6 +200,7 @@ export function lettersOf(src, cfi) {
       return own[own.length - 1].index === i;
     });
     if (!part) return null;
+    ensurePartDoc(part);
     if (!part.doc || !(parts.parent || parts)[1]) return [part.a, part.a];
     const inner = parts.parent ? { parent: parts.parent.slice(1), start: parts.start, end: parts.end } : parts.slice(1);
     const r = CFI.toRange(part.doc, inner);

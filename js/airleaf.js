@@ -59,8 +59,8 @@ const LIFT = 0.006; // a page lies this far over the stack's own surface (cm) �
 const OUT = STATIONS.map((t) => Math.min(1, t / 0.02)); // … but all of them start at the very bottom of the gutter
 
 // the light is worked out at some of its columns and rows only
-const GC = [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 19];
-const GR = [0, 1, 3, 5, 7, 9, 11, 13, 14];
+const GC = [0, 2, 5, 9, 13, 16, 19];
+const GR = [0, 1, 5, 9, 13, 14];
 const CU = GC.length;
 const CV = GR.length;
 const coarse = (list, k) => {
@@ -744,7 +744,7 @@ vec3 pocketSees(float chart, vec2 lc) {
 // a page's place on that grid: st along the leaf (0…1, by stations), v up it
 vec2 pageCoarse(float st, float v) {
   float k = v * ${NV.toFixed(1)};
-  float r = k < 1.0 ? k : k > ${(NV - 1).toFixed(1)} ? ${(CV - 2).toFixed(1)} + (k - ${(NV - 1).toFixed(1)}) : 1.0 + (k - 1.0) * 0.5;
+  float r = k < 1.0 ? k : k > ${(NV - 1).toFixed(1)} ? ${(CV - 2).toFixed(1)} + (k - ${(NV - 1).toFixed(1)}) : 1.0 + (k - 1.0) * 0.25;
   return vec2(st * ${(CU - 1).toFixed(1)}, r);
 }
 `;

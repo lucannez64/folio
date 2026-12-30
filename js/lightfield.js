@@ -420,7 +420,7 @@ export class LightField {
 // ------------------------------------------------------------------ everything round the pages
 // The boards' borders, the page edges, headbands, spine and table: lit per vertex, from how much of the room and of
 // each light every point sees over the book's own bulk (its height at any place: boards, leaves, sloping fore-edges).
-const NAZ = 16;
+const NAZ = 12;
 const AZ_X = new Float32Array(NAZ);
 const AZ_Y = new Float32Array(NAZ);
 for (let k = 0; k < NAZ; k++) {
@@ -428,7 +428,7 @@ for (let k = 0; k < NAZ; k++) {
   AZ_X[k] = Math.cos(a);
   AZ_Y[k] = Math.sin(a);
 }
-const REACH = new Float32Array([0.03, 0.08, 0.16, 0.28, 0.46, 0.75, 1.2, 1.9, 3, 4.8, 7.5, 12]);
+const REACH = new Float32Array([0.04, 0.12, 0.28, 0.6, 1.2, 2.4, 5.0, 11.0]);
 const NREACH = REACH.length;
 
 /** The book as a height over every place on the table (block, boards, table), from a BlockShape. */

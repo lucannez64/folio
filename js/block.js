@@ -152,13 +152,17 @@ export class BlockShape {
    * over onto the right). Returns true when the shape changed.
    */
   solve(hL, hR, open = 1) {
-    const key = `${hL.toFixed(4)}|${hR.toFixed(4)}|${open.toFixed(4)}|${this.d.dive ?? 1}`;
+    const openKey = `${hL.toFixed(4)}|${hR.toFixed(4)}|${this.d.dive ?? 1}`;
+    const key = `${openKey}|${open.toFixed(4)}`;
     if (key === this.key) return false;
     this.key = key;
     this.hL = hL;
     this.hR = hR;
     this.openness = open;
-    this.solveOpen(hL, hR);
+    if (openKey !== this.openKey) {
+      this.openKey = openKey;
+      this.solveOpen(hL, hR);
+    }
     this.pose(open);
     return true;
   }
