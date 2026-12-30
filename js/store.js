@@ -128,8 +128,47 @@ export function dropFiles(prefix) {
   return tx(['files'], 'readwrite', (t) => void t.objectStore('files').delete(IDBKeyRange.bound(prefix, prefix + '\uffff')));
 }
 
+const fileHere = (id) => tx(['files'], 'readonly', (t) => reqP(t.objectStore('files').get(id))).then((r) => r && r.blob);
+
+// read elsewhere (file-worker.js), and here only where that can't be done
+let reader = null; // the worker; false: there is none
+const asked = new Map(); // number → [id, resolve, reject]
+let count = 0;
+
+function fileReader() {
+  if (reader !== null) return reader;
+  try {
+    reader = new Worker(new URL('./file-worker.js', import.meta.url));
+  } catch {
+    return (reader = false);
+  }
+  const here = ([id, resolve, reject]) => fileHere(id).then(resolve, reject);
+  reader.onmessage = ({ data: { n, blob, failed } }) => {
+    const job = asked.get(n);
+    if (!job) return;
+    asked.delete(n);
+    if (failed) here(job);
+    else job[1](blob);
+  };
+  reader.onerror = (e) => {
+    e.preventDefault();
+    reader = false;
+    for (const job of asked.values()) here(job);
+    asked.clear();
+  };
+  return reader;
+}
+
+/** A book's PDF. */
 export function getFile(id) {
-  return tx(['files'], 'readonly', (t) => reqP(t.objectStore('files').get(id))).then((r) => r && r.blob);
+  return open().then(() => {
+    const worker = fileReader();
+    if (!worker) return fileHere(id);
+    return new Promise((resolve, reject) => {
+      asked.set(++count, [id, resolve, reject]);
+      worker.postMessage({ n: count, id });
+    });
+  });
 }
 
 /** … with what it was made from, if it was made here. */

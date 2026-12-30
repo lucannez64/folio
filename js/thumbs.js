@@ -7,7 +7,7 @@ import { getThumbs, putThumb } from './textstore.js';
 const HIGH = 300; // px
 
 export class Thumbs {
-  /** What there is already: Map(page → address of its picture). */
+  /** What there is already: Map(page → its picture, or once asked for, the picture's address). */
   thumbsOf() {
     const { visit, meta } = this;
     if (this.thumbVisit !== visit) {
@@ -15,14 +15,21 @@ export class Thumbs {
       this.thumbVisit = visit;
       this.thumbs = new Map();
       this.thumbsKept = getThumbs(meta.id).then((all) => {
-        if (this.visit === visit) for (const [n, b] of all) if (!this.thumbs.has(n)) this.thumbs.set(n, URL.createObjectURL(b));
+        if (this.visit === visit) for (const [n, b] of all) if (!this.thumbs.has(n)) this.thumbs.set(n, b); // (addresses are made as wanted: hundreds at once held up the opening)
       });
     }
     return this.thumbsKept.then(() => this.thumbs);
   }
 
+  /** Page n's address, from what thumbsOf() holds; null: there is none. */
+  addressOf(all, n) {
+    let it = all.get(n);
+    if (it && typeof it !== 'string') all.set(n, (it = URL.createObjectURL(it)));
+    return it || null;
+  }
+
   dropThumbs() {
-    for (const url of (this.thumbs || new Map()).values()) URL.revokeObjectURL(url);
+    for (const url of (this.thumbs || new Map()).values()) if (typeof url === 'string') URL.revokeObjectURL(url);
     this.thumbs = this.thumbVisit = null;
   }
 
@@ -39,7 +46,7 @@ export class Thumbs {
       const { thumb } = await canvas.later;
       const all = await this.thumbsOf();
       if (!thumb || this.visit !== visit || all.has(n)) return;
-      all.set(n, URL.createObjectURL(thumb));
+      all.set(n, thumb);
       putThumb(meta.id, n, thumb);
       return;
     }
@@ -58,7 +65,7 @@ export class Thumbs {
     if (this.visit !== visit || all.has(n)) return;
     const blob = await canvasToBlob(small, 'image/jpeg', 0.8);
     if (!blob || this.visit !== visit || all.has(n)) return;
-    all.set(n, URL.createObjectURL(blob));
+    all.set(n, blob);
     putThumb(meta.id, n, blob);
   }
 
@@ -66,7 +73,7 @@ export class Thumbs {
   async thumb(n) {
     const { visit, meta } = this;
     const all = await this.thumbsOf();
-    if (all.has(n)) return all.get(n);
+    if (all.has(n)) return this.addressOf(all, n);
     if (this.visit !== visit || !this.doc) return null;
     try {
       const canvas = await renderQueue.push({
@@ -82,7 +89,7 @@ export class Thumbs {
       });
       await this.keepThumb(n, canvas);
       canvas.bitmap?.close(); // (a painter's page: only its small picture was wanted)
-      return all.get(n) || null;
+      return this.addressOf(all, n);
     } catch {
       return null;
     }
