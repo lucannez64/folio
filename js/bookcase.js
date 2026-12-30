@@ -638,14 +638,19 @@ export class Bookcase {
     boxes.forEach((b, i) => {
       if (!b.e.mats) return;
       const { gateC, gateT, foot } = b.e.mats.gates;
+      const gC = gateC.value;
+      const gT = gateT.value;
       [boxes[i - 1], boxes[i + 1]].forEach((n, j) => {
-        if (!n) return void gateT.value[j].set(0, 0);
-        const c = corners(n);
-        gateC.value[2 * j].set(c[0], c[1], c[2], c[3]);
-        gateC.value[2 * j + 1].set(c[4], c[5], c[6], c[7]);
-        gateT.value[j].set(j ? 1 : -1, n.y1);
+        if (!n) {
+          gT[2 * j] = 0;
+          gT[2 * j + 1] = 0;
+          return;
+        }
+        gC.set(corners(n), j * 8);
+        gT[2 * j] = j ? 1 : -1;
+        gT[2 * j + 1] = n.y1;
       });
-      for (let j = 2; j < gateT.value.length; j++) gateT.value[j].set(0, 0);
+      for (let j = 4; j < gT.length; j++) gT[j] = 0;
       foot.value = b.y0;
     });
   }

@@ -137,49 +137,58 @@ export class LightField {
       }
     }
     for (let i = 0; i < m; i++) {
-      let a = 0;
+      let sMax = 0;
       let d = 1e3;
+      const pxi = px[i];
+      const pzi = pz[i];
       for (let j = i - 1; j >= 0; j--) {
-        const dx = px[i] - px[j];
+        const dx = pxi - px[j];
         if (dx < 1e-4) continue;
-        const t = Math.atan2(pz[j] - pz[i], dx);
-        if (t > a) {
-          a = t;
+        const slope = (pz[j] - pzi) / dx;
+        if (slope > sMax) {
+          sMax = slope;
           d = dx;
         }
       }
-      hl[i] = a;
+      hl[i] = sMax > 0 ? Math.atan(sMax) : 0;
       dl[i] = d;
-      a = 0;
+      sMax = 0;
       d = 1e3;
       for (let j = i + 1; j < m; j++) {
-        const dx = px[j] - px[i];
+        const dx = px[j] - pxi;
         if (dx < 1e-4) continue;
-        const t = Math.atan2(pz[j] - pz[i], dx);
-        if (t > a) {
-          a = t;
+        const slope = (pz[j] - pzi) / dx;
+        if (slope > sMax) {
+          sMax = slope;
           d = dx;
         }
       }
-      hr[i] = a;
+      hr[i] = sMax > 0 ? Math.atan(sMax) : 0;
       dr[i] = d;
     }
-    // light thrown between the pages: strips as long as the page is high
-    for (let i = 0; i < m; i++)
-      for (let j = 0; j < m; j++) {
-        const q = i * m + j;
-        K[q] = 0;
-        if (i === j) continue;
-        const dx = px[j] - px[i];
-        const dz = pz[j] - pz[i];
-        const r = Math.hypot(dx, dz);
-        if (r < 1e-3) continue;
-        const ci = (dx * nx[i] + dz * nz[i]) / r;
+    // light thrown between the pages: strips as long as the page is high (symmetric in i, j up to ds)
+    K.fill(0);
+    for (let i = 0; i < m; i++) {
+      const pxi = px[i], pzi = pz[i], nxi = nx[i], nzi = nz[i], dsi = ds[i];
+      for (let j = i + 1; j < m; j++) {
+        const dx = px[j] - pxi;
+        const dz = pz[j] - pzi;
+        const r2 = dx * dx + dz * dz;
+        if (r2 < 1e-6) continue;
+        const r = Math.sqrt(r2);
+        const ci = (dx * nxi + dz * nzi) / r;
+        if (ci <= 0) continue;
         const cj = -(dx * nx[j] + dz * nz[j]) / r;
-        if (ci <= 0 || cj <= 0) continue;
-        K[q] = Math.min(0.5, (ci * cj * ds[j]) / (2 * Math.max(r, 0.6 * ds[j])));
-        KD[q] = r;
+        if (cj <= 0) continue;
+        const g = (ci * cj) / 2;
+        const qij = i * m + j;
+        const qji = j * m + i;
+        const dsj = ds[j];
+        K[qij] = Math.min(0.5, (g * dsj) / Math.max(r, 0.6 * dsj));
+        K[qji] = Math.min(0.5, (g * dsi) / Math.max(r, 0.6 * dsi));
+        KD[qij] = KD[qji] = r;
       }
+    }
   }
 
   /** Light the pages during the opening swing (fast 7-row × 2-bounce pass; relight() refines to full 13×4 once open). */
@@ -196,10 +205,25 @@ export class LightField {
     ek.fill(0);
     v.fill(0);
     const step = fast ? 2 : 1;
+    // Precompute column-invariant sky terms once (independent of row y)
+    const cSl = (this._cSl ||= new Float32Array(m));
+    const cSr = (this._cSr ||= new Float32Array(m));
+    const cSlD = (this._cSlD ||= new Float32Array(m));
+    const cSrD = (this._cSrD ||= new Float32Array(m));
+    for (let i = 0; i < m; i++) {
+      const tilt = Math.atan2(-nx[i], nz[i]);
+      cSl[i] = Math.sin(clamp(HALF - hl[i] - tilt, -HALF, HALF));
+      cSr[i] = Math.sin(clamp(HALF - hr[i] + tilt, -HALF, HALF));
+      cSlD[i] = Math.sin(clamp(HALF - tilt, -HALF, HALF)) - cSl[i];
+      cSrD[i] = Math.sin(clamp(HALF + tilt, -HALF, HALF)) - cSr[i];
+    }
+    const domeAvg = (rig.dome.color[0] + rig.dome.color[1] + rig.dome.color[2]) / 3;
     for (let r = 0; r < NR; r += step) {
       const y = (ROWS[r] - 0.5) * Hp;
       const e0 = Hp / 2 - y; // to the head and to the tail
       const e1 = Hp / 2 + y;
+      const e02 = e0 * e0;
+      const e12 = e1 * e1;
       for (let i = 0; i < m; i++) {
         const q = (r * m + i) * 4;
         const ax = nx[i];
@@ -212,18 +236,13 @@ export class LightField {
         let vx = 0;
         let vy = 0;
         let vz = 0;
-        // the room: what is left of the half-circle over the page between its two horizons (light still comes in
-        // past the head and tail, round whatever stands in the way)
-        const tilt = Math.atan2(-ax, az); // how far the page's face leans, + to the right going up
-        const past = (d) => 0.5 * (1 - e0 / Math.hypot(e0, d)) + 0.5 * (1 - e1 / Math.hypot(e1, d));
-        const sl = Math.sin(clamp(HALF - hl[i] - tilt, -HALF, HALF));
-        const sr = Math.sin(clamp(HALF - hr[i] + tilt, -HALF, HALF));
-        const sl0 = Math.sin(clamp(HALF - tilt, -HALF, HALF));
-        const sr0 = Math.sin(clamp(HALF + tilt, -HALF, HALF));
-        const see = (sl + (sl0 - sl) * past(dl[i]) + sr + (sr0 - sr) * past(dr[i])) / 2;
+        const dli = dl[i], dri = dr[i];
+        const pastL = 0.5 * (1 - e0 / Math.sqrt(e02 + dli * dli)) + 0.5 * (1 - e1 / Math.sqrt(e12 + dli * dli));
+        const pastR = 0.5 * (1 - e0 / Math.sqrt(e02 + dri * dri)) + 0.5 * (1 - e1 / Math.sqrt(e12 + dri * dri));
+        const see = (cSl[i] + cSlD[i] * pastL + cSr[i] + cSrD[i] * pastR) * 0.5;
         // (the room is a little brighter on the window's side)
         const k = Math.max(0, see) * (1 + lean[0] * ax);
-        const kl = (k * (rig.dome.color[0] + rig.dome.color[1] + rig.dome.color[2])) / 3;
+        const kl = k * domeAvg;
         vx += kl * (ax * 0.6 + lean[0] * 0.8);
         vy += kl * lean[1] * 0.8;
         vz += kl * (az * 0.6 + 0.4);
@@ -397,11 +416,15 @@ export class LightField {
 // The boards' borders, the page edges, headbands, spine and table: lit per vertex, from how much of the room and of
 // each light every point sees over the book's own bulk (its height at any place: boards, leaves, sloping fore-edges).
 const NAZ = 16;
-const AZ = Array.from({ length: NAZ }, (_, k) => {
+const AZ_X = new Float32Array(NAZ);
+const AZ_Y = new Float32Array(NAZ);
+for (let k = 0; k < NAZ; k++) {
   const a = ((k + 0.5) / NAZ) * Math.PI * 2;
-  return [Math.cos(a), Math.sin(a)];
-});
-const REACH = [0.03, 0.08, 0.16, 0.28, 0.46, 0.75, 1.2, 1.9, 3, 4.8, 7.5, 12];
+  AZ_X[k] = Math.cos(a);
+  AZ_Y[k] = Math.sin(a);
+}
+const REACH = new Float32Array([0.03, 0.08, 0.16, 0.28, 0.46, 0.75, 1.2, 1.9, 3, 4.8, 7.5, 12]);
+const NREACH = REACH.length;
 
 /** The book as a height over every place on the table (block, boards, table), from a BlockShape. */
 export class Bulk {
@@ -463,11 +486,18 @@ export function lightPoints(bulk, rig, P, N, pick, from, to, E, F, glow, lift = 
     let r = 0;
     let g = 0;
     let b = 0;
+    const wAz = 2 / NAZ;
+    const dc0 = rig.dome.color[0], dc1 = rig.dome.color[1], dc2 = rig.dome.color[2];
+    const hasLean = !!rig.dome.lean;
+    const leanX = hasLean ? rig.dome.lean[0] : 0;
+    const leanY = hasLean ? rig.dome.lean[1] : 0;
     for (let k = 0; k < NAZ; k++) {
-      const [cx, cy] = AZ[k];
+      const cx = AZ_X[k];
+      const cy = AZ_Y[k];
       let t = -0.4; // (tangent of the horizon's elevation; a little below level, over the table)
       let hit = 0;
-      for (const d of REACH) {
+      for (let ri = 0; ri < NREACH; ri++) {
+        const d = REACH[ri];
         const h = (bulk.at(x + cx * d, y + cy * d) - z) / d;
         if (h > t) {
           t = h;
@@ -479,18 +509,30 @@ export function lightPoints(bulk, rig, P, N, pick, from, to, E, F, glow, lift = 
       const A = nx * cx + ny * cy;
       // the slice of the room over the horizon, and what lies under it
       const zero = nz > 1e-4 ? Math.atan2(-A, nz) : A > 0 ? -HALF : HALF;
-      const from = Math.max(el, zero);
-      const S = (q) => A * (q / 2 + Math.sin(2 * q) / 4) + (nz * Math.sin(q) ** 2) / 2;
-      const S1 = A * (Math.PI / 4) + nz / 2;
-      const sky = Math.max(0, S1 - S(Math.min(from, HALF)));
-      const low = Math.max(-HALF, zero);
-      const under = el > low ? Math.max(0, S(el) - S(low)) : 0;
-      const w = 2 / NAZ;
+      const S1 = A * (Math.PI / 4) + nz * 0.5;
+      // Evaluate S(el) algebraically from tan(el) = t (no sin(2*el) / sin(el) calls)
+      const inv1t2 = 1 / (1 + t * t);
+      const sEl = A * (el * 0.5 + (t * inv1t2) * 0.5) + (nz * (t * t * inv1t2)) * 0.5;
+      let sZero;
+      if (zero <= -HALF) {
+        sZero = -A * (Math.PI / 4) + nz * 0.5;
+      } else if (zero >= HALF) {
+        sZero = S1;
+      } else {
+        const sz = Math.sin(zero);
+        const cz = Math.cos(zero);
+        sZero = A * (zero * 0.5 + sz * cz * 0.5) + nz * sz * sz * 0.5;
+      }
+      const from = el > zero ? el : zero;
+      const sFrom = from >= HALF ? S1 : el > zero ? sEl : sZero;
+      const sky = S1 > sFrom ? S1 - sFrom : 0;
+      const low = zero > -HALF ? zero : -HALF;
+      const under = el > low && sEl > sZero ? sEl - sZero : 0;
       const c = glow[hit];
-      const lean = 1 + (rig.dome.lean ? rig.dome.lean[0] * cx + rig.dome.lean[1] * cy : 0);
-      r += w * (sky * rig.dome.color[0] * lean + under * c[0]);
-      g += w * (sky * rig.dome.color[1] * lean + under * c[1]);
-      b += w * (sky * rig.dome.color[2] * lean + under * c[2]);
+      const lean = 1 + leanX * cx + leanY * cy;
+      r += wAz * (sky * dc0 * lean + under * c[0]);
+      g += wAz * (sky * dc1 * lean + under * c[1]);
+      b += wAz * (sky * dc2 * lean + under * c[2]);
       _hit[k] = hit;
     }
     const seen = (lx, ly, lz, soft) => {

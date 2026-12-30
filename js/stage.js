@@ -302,9 +302,9 @@ export class Stage {
       eye: { value: new THREE.Vector3() },
       floors: { value: [0, 0, 0] },
       ground: { value: new THREE.Vector4(-100, 100, 1, 0) },
-      boxA: { value: v4() },
-      boxB: { value: v4() },
-      boxC: { value: Array.from({ length: MAX }, () => new THREE.Vector3()) },
+      boxA: { value: new Float32Array(MAX * 4) },
+      boxB: { value: new Float32Array(MAX * 4) },
+      boxC: { value: new Float32Array(MAX * 3) },
       boxes: { value: 0 },
       tShare: { value: this.fine.textures[0] },
       tMirror: { value: this.fine.textures[1] },
@@ -405,11 +405,24 @@ void main() {
   lay(books) {
     const u = this.uniforms;
     const n = Math.min(MAX, books.length);
+    const a = u.boxA.value;
+    const bA = u.boxB.value;
+    const c = u.boxC.value;
     for (let i = 0; i < n; i++) {
       const b = books[i];
-      u.boxA.value[i].set(b.x, b.z, Math.cos(b.yaw), Math.sin(b.yaw));
-      u.boxB.value[i].set(b.w, b.t, b.y0, b.y1);
-      u.boxC.value[i].set(b.color.r, b.color.g, b.color.b);
+      const o4 = i * 4;
+      const o3 = i * 3;
+      a[o4] = b.x;
+      a[o4 + 1] = b.z;
+      a[o4 + 2] = Math.cos(b.yaw);
+      a[o4 + 3] = Math.sin(b.yaw);
+      bA[o4] = b.w;
+      bA[o4 + 1] = b.t;
+      bA[o4 + 2] = b.y0;
+      bA[o4 + 3] = b.y1;
+      c[o3] = b.color.r;
+      c[o3 + 1] = b.color.g;
+      c[o3 + 2] = b.color.b;
     }
     u.boxes.value = n;
     this.stale = true;

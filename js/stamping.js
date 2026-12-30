@@ -34,7 +34,18 @@ const coat = (x, c) => {
 };
 
 /** The coats as the binding's artwork: its colours, and in the alpha how far the grain is pressed out. */
-function stamped(x, { cloth, foil, label }, aniso) {
+function stamped(x, { cloth, foil, label }, aniso, gpu = false) {
+  if (gpu) {
+    const t = new THREE.CanvasTexture(x.canvas);
+    t.colorSpace = THREE.NoColorSpace;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = aniso;
+    t.userData.stamp = { cloth: hexToRgb(cloth), foil: hexToRgb(foil), label: hexToRgb(label || '#000000') };
+    t.needsUpdate = true;
+    return t;
+  }
   const { width: W, height: H } = x.canvas;
   const from = x.getImageData(0, 0, W, H).data;
   const out = new Uint8Array(W * H * 4);
@@ -615,7 +626,7 @@ export function cordsOf(look, H, face) {
  * A spine's artwork. arc: the width it covers, round the curve; face: the width seen from the front, which the lettering
  * is sized for; H: its height (all cm).
  */
-export function spineArt(meta, look, arc, H, face, aniso, res = 66) {
+export function spineArt(meta, look, arc, H, face, aniso, res = 66, gpu = false) {
   const style = look.spineStyle === 'mono' || look.spineStyle === 'sans' ? look.spineStyle : 'serif';
   const x = sheet(arc, H, Math.min(res, 1536 / H));
   const k = H / 23; // everything in proportion to a book 23 cm high
@@ -748,12 +759,12 @@ export function spineArt(meta, look, arc, H, face, aniso, res = 66) {
     put(T, a + (to - a - T.long) / 2);
   }
   x.restore();
-  return stamped(x, { cloth: look.cloth, foil: label ? GOLD : foilOf(look), label }, aniso);
+  return stamped(x, { cloth: look.cloth, foil: label ? GOLD : foilOf(look), label }, aniso, gpu);
 }
 
 // ------------------------------------------------------------------ the cover
 /** A typeset cover W × H cm: title, ornament and author in a border. */
-export function coverArt(meta, look, W, H, aniso, res = 48) {
+export function coverArt(meta, look, W, H, aniso, res = 48, gpu = false) {
   const x = sheet(W, H, Math.min(res, 1024 / W));
   const k = Math.min(W / 15.5, H / 22);
   const die = dieOf(look);
@@ -850,5 +861,5 @@ export function coverArt(meta, look, W, H, aniso, res = 48) {
     x.translate(mid, y + space * 0.5);
     die.draw(x, Math.min(r, 0.7 * k), false);
   }
-  return stamped(x, { cloth: look.cloth, foil: foilOf(look) }, aniso);
+  return stamped(x, { cloth: look.cloth, foil: foilOf(look) }, aniso, gpu);
 }

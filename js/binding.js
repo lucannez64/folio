@@ -152,6 +152,10 @@ uniform float opacity;
 uniform sampler2D art;
 uniform vec2 artPx;
 uniform float artPrinted; // one of its pixels
+uniform float artStamped;
+uniform vec3 stampCloth;
+uniform vec3 stampFoil;
+uniform vec3 stampLabel;
 uniform vec2 artRepeat;
 uniform sampler2D skin;
 #ifdef MERGED
@@ -222,6 +226,12 @@ void main() {
 #else
   vec2 cm = vUv * face;
   vec4 a = texture2D(art, vUv * artRepeat);
+  if (artStamped > 0.5) {
+    float f = a.r, g = a.g, p = a.b;
+    float d = 1.0 - 0.2 * g;
+    vec3 c = (stampCloth * d * (1.0 - p) + stampLabel * p) * (1.0 - f) + stampFoil * f;
+    a = vec4(mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)), max(f, max(0.8 * g, 0.72 * p)));
+  }
   vec3 base = tint * a.rgb;
 #ifdef TINTED
   base *= vTint;
@@ -305,7 +315,14 @@ void main() {
   if (artPrinted < 0.5) {
   // the edge of an impression, no finer than what a pixel shows
   vec2 e = max(artPx, fwidth(vUv));
-  vec2 d = vec2(texture2D(art, vUv + vec2(e.x, 0.0)).a - texture2D(art, vUv - vec2(e.x, 0.0)).a, texture2D(art, vUv + vec2(0.0, e.y)).a - texture2D(art, vUv - vec2(0.0, e.y)).a);
+  vec4 qx1 = texture2D(art, vUv + vec2(e.x, 0.0));
+  vec4 qx0 = texture2D(art, vUv - vec2(e.x, 0.0));
+  vec4 qy1 = texture2D(art, vUv + vec2(0.0, e.y));
+  vec4 qy0 = texture2D(art, vUv - vec2(0.0, e.y));
+  vec2 d = artStamped > 0.5
+    ? vec2(max(qx1.r, max(0.8 * qx1.g, 0.72 * qx1.b)) - max(qx0.r, max(0.8 * qx0.g, 0.72 * qx0.b)),
+           max(qy1.r, max(0.8 * qy1.g, 0.72 * qy1.b)) - max(qy0.r, max(0.8 * qy0.g, 0.72 * qy0.b)))
+    : vec2(qx1.a - qx0.a, qy1.a - qy0.a);
 #ifdef MERGED
   slope -= 0.0035 * d / (2.0 * e * atlas);
 #else
@@ -404,6 +421,10 @@ export function makeSkin({ binding = null, color = 0xffffff, map = null, stamped
     art: { value: map || BLANK },
     artPx: { value: new THREE.Vector2(1 / 768, 1 / 1024) },
     artPrinted: { value: 0 },
+    artStamped: { value: 0 },
+    stampCloth: { value: new THREE.Vector3() },
+    stampFoil: { value: new THREE.Vector3() },
+    stampLabel: { value: new THREE.Vector3() },
     artRepeat: { value: new THREE.Vector2(...repeat) },
     skin: { value: LEVEL },
     tile: { value: 1 },
@@ -423,6 +444,7 @@ export function makeSkin({ binding = null, color = 0xffffff, map = null, stamped
     u.feel.value.copy(feelOf(B));
     u.more.value.set(B.fuzz, B.wear, 0);
   } else if (binding) setBindingKind(m, binding);
+  if (map) setBindingArt(m, map);
   return m;
 }
 const feelOf = (B) => new THREE.Vector4(B.relief, B.tone, B.rough, B.gloss);
@@ -454,4 +476,13 @@ export function setBindingArt(m, tex) {
   m.uniforms.art.value = tex || BLANK;
   if (tex && tex.image) m.uniforms.artPx.value.set(1 / tex.image.width, 1 / tex.image.height);
   if (m.uniforms.artPrinted) m.uniforms.artPrinted.value = tex && tex.userData && tex.userData.printed ? 1 : 0;
+  const st = tex && tex.userData && tex.userData.stamp;
+  if (m.uniforms.artStamped) {
+    m.uniforms.artStamped.value = st ? 1 : 0;
+    if (st) {
+      m.uniforms.stampCloth.value.set(st.cloth[0] / 255, st.cloth[1] / 255, st.cloth[2] / 255);
+      m.uniforms.stampFoil.value.set(st.foil[0] / 255, st.foil[1] / 255, st.foil[2] / 255);
+      m.uniforms.stampLabel.value.set(st.label[0] / 255, st.label[1] / 255, st.label[2] / 255);
+    }
+  }
 }

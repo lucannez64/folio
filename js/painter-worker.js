@@ -46,7 +46,8 @@ const jobs = {
     }
     const wantWhole = heavy && took > heavy;
     const wholePromise = wantWhole ? canvasToBlob(canvas, 'image/jpeg', 0.93).catch(() => null) : null;
-    const bitmap = canvas.transferToImageBitmap();
+    const bitmap = await createImageBitmap(canvas, { imageOrientation: 'flipY' });
+    if (!wantWhole) canvas.width = canvas.height = 1;
     out.bitmap = bitmap;
     setTimeout(async () => {
       const more = { id, more: true };

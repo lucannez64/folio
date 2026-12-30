@@ -151,7 +151,7 @@ export class GrimmorySync {
     clearTimeout(this.openTimer);
     this.openTimer = setTimeout(() => {
       if (this.app.reader.isOpen && this.app.reader.meta && this.app.reader.meta.id === meta.id) this.sync(meta.id);
-    }, 1200);
+    }, 2500);
   }
   closed(meta) {
     clearTimeout(this.openTimer);

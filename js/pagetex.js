@@ -28,6 +28,7 @@ export class PageTextures {
     if (canvas.bitmap) {
       const bmp = canvas.bitmap;
       const tex = new THREE.Texture(bmp);
+      tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
@@ -39,7 +40,7 @@ export class PageTextures {
         tex.onUpdate = null;
       };
       canvas.bitmap = null;
-      there(tex);
+      this.jobs.push({ bmp: true, tex, waited, there });
       return;
     }
     const { width: W, height: H } = canvas;
@@ -66,6 +67,14 @@ export class PageTextures {
     let job = null;
     do {
       job = this.jobs.find((j) => j.waited()) || this.jobs[0];
+      if (job.bmp) {
+        if (busy && !job.waited()) break;
+        this.jobs.splice(this.jobs.indexOf(job), 1);
+        this.renderer.initTexture(job.tex);
+        job.there(job.tex);
+        if (busy) break;
+        continue;
+      }
       if (!this.strip(job)) continue;
       this.jobs.splice(this.jobs.indexOf(job), 1);
       job.data = null;
@@ -138,7 +147,12 @@ export class PageTextures {
 
   /** What's on its way isn't wanted any more. */
   drop() {
-    for (const { tex } of this.jobs.splice(0)) if (tex) tex.dispose();
+    for (const { tex } of this.jobs.splice(0)) {
+      if (tex) {
+        if (tex.image && tex.image.close) tex.image.close();
+        tex.dispose();
+      }
+    }
   }
 
   /** The book is closed. */

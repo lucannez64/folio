@@ -44,19 +44,21 @@ const QS = QN / QMAX;
  * height z1 with slope 0. Its angle is a0·E + k·B − droop·D, and k is found so that the curve arrives at z1. Written
  * at STATIONS·W into X, Z, A from `o`.
  */
-const NQ = 56;
+const NQ = 32;
 const _e = new Float32Array(NQ);
 const _b = new Float32Array(NQ);
 const _h = new Float32Array(NQ);
+let _lastK = 0;
 function leafCurve(X, Z, A, o, W, x0, z0, a0, z1, len, droop) {
   const rise = z1 - z0;
   // steps close together near the gutter, where the bend is
   let s0 = 0;
+  const invLen = QS / len;
   for (let i = 0; i < NQ; i++) {
     const t = (i + 1) / NQ;
     const s1 = W * (0.12 * t + 0.88 * t * t);
-    const f = Math.min(QN, (((s0 + s1) / 2) / len) * QS);
-    const j = Math.floor(f);
+    const f = Math.min(QN, ((s0 + s1) * 0.5) * invLen);
+    const j = f | 0;
     const w = f - j;
     _e[i] = a0 * (TE[j] + (TE[j + 1] - TE[j]) * w) - droop * (TD[j] + (TD[j + 1] - TD[j]) * w);
     _b[i] = TB[j] + (TB[j + 1] - TB[j]) * w;
@@ -65,8 +67,8 @@ function leafCurve(X, Z, A, o, W, x0, z0, a0, z1, len, droop) {
   }
   let lo = -2.2;
   let hi = 2.2;
-  let k = 0;
-  for (let n = 0; n < 24; n++) {
+  let k = _lastK > -2 && _lastK < 2 ? _lastK : 0;
+  for (let n = 0; n < 16; n++) {
     let z = 0;
     let dz = 0;
     for (let i = 0; i < NQ; i++) {
@@ -79,12 +81,13 @@ function leafCurve(X, Z, A, o, W, x0, z0, a0, z1, len, droop) {
       }
     }
     const err = z - rise;
-    if (Math.abs(err) < 1e-5) break;
+    if (Math.abs(err) < 1e-4) break;
     if (err > 0) hi = k;
     else lo = k;
-    const k1 = dz > 1e-4 ? k - err / dz : (lo + hi) / 2;
-    k = k1 > lo && k1 < hi ? k1 : (lo + hi) / 2;
+    const k1 = dz > 1e-4 ? k - err / dz : (lo + hi) * 0.5;
+    k = k1 > lo && k1 < hi ? k1 : (lo + hi) * 0.5;
   }
+  _lastK = k;
   const ang = (s) => {
     const f = Math.min(QN, (s / len) * QS);
     const j = Math.floor(f);

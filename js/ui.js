@@ -213,9 +213,13 @@ export class UI {
     const path = Array.isArray(name) ? name.filter(Boolean) : name ? [name] : [];
     const ways = path.length > 2 ? [path, [path[0], '…', ...path.slice(-2)], [path[0], '…', path[path.length - 1]], ['…', path[path.length - 1]]] : [path];
     el.hidden = !path.length;
-    for (const w of ways) {
-      el.textContent = w.join(' › ');
-      if (el.scrollWidth <= el.clientWidth + 1) break;
+    if (ways.length === 1) {
+      el.textContent = ways[0].join(' › ');
+    } else {
+      for (const w of ways) {
+        el.textContent = w.join(' › ');
+        if (el.scrollWidth <= el.clientWidth + 1) break;
+      }
     }
     el.setAttribute('aria-label', path.join(', '));
     this.syncFinder();

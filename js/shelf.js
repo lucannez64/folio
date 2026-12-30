@@ -213,7 +213,7 @@ export class Shelf {
     if (e.model) return;
     const app = this.app;
     const pr = app.paperFor(e.meta);
-    e.tex = { spine: spineArt(e.meta, e.look, e.d.arc, e.d.Hc, e.d.T + 0.35, app.maxAniso) };
+    e.tex = { spine: spineArt(e.meta, e.look, e.d.arc, e.d.Hc, e.d.T + 0.35, app.maxAniso, 66, true) };
     e.mats = makeBookMaterials(e.look, e.tex, app.shared, e.d, pr);
     e.model = new BookModel(e.d, e.meta.rtl ? { ...e.mats, cover: e.mats.back, back: e.mats.cover } : e.mats);
     e.model.group.position.copy(e.d.center).multiplyScalar(-1);
@@ -329,7 +329,7 @@ export class Shelf {
     e.look = meta.look;
     if (!e.model) return; // (built with the new look when it comes near)
     e.tex.spine.dispose();
-    e.tex.spine = spineArt(meta, meta.look, e.d.arc, e.d.Hc, e.d.T + 0.35, this.app.maxAniso);
+    e.tex.spine = spineArt(meta, meta.look, e.d.arc, e.d.Hc, e.d.T + 0.35, this.app.maxAniso, 66, true);
     setBindingArt(e.mats.spine, e.tex.spine);
     restyleBookMaterials(e.mats, meta.look, true);
     this.releaseCover(e);
@@ -443,7 +443,7 @@ export class Shelf {
       this.app.invalidate();
     };
     // a typeset cover is stamped into the binding; a PDF's own cover, or a picture of yours, is printed on it
-    const typeset = () => finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
+    const typeset = () => finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso, 48, true));
     if (e.look.coverMode === 'image' || e.look.coverMode === 'own') {
       const own = e.look.coverMode === 'own';
       (own ? store.getOwnCover(e.meta.id) : store.getCover(e.meta.id))
@@ -773,23 +773,26 @@ export class Shelf {
         const near = [seen[i - 1], seen[i + 1]].filter(Boolean);
         // … and one or two standing further forward, a little way off
         for (let k = 2; k < 5 && near.length < GATES; k++) for (const f of [seen[i - k], seen[i + k]]) if (f && near.length < GATES && f.box.front > e.box.front + 0.4) near.push(f);
+        const gC = gateC.value;
+        const gT = gateT.value;
         for (let k = 0; k < GATES; k++) {
           const f = near[k];
           if (!f) {
-            gateT.value[k].set(0, 0);
+            gT[2 * k] = 0;
+            gT[2 * k + 1] = 0;
             continue;
           }
           const { c } = f.box;
-          gateC.value[2 * k].set(c[0], c[1], c[2], c[3]);
-          gateC.value[2 * k + 1].set(c[4], c[5], c[6], c[7]);
-          gateT.value[k].set(f.box.x < e.box.x ? -1 : 1, f.box.y1);
+          gC.set(c, k * 8);
+          gT[2 * k] = f.box.x < e.box.x ? -1 : 1;
+          gT[2 * k + 1] = f.box.y1;
         }
         foot.value = this.lift && this.lift.entry === e ? -1e4 : e.box.y0;
       });
     }
     const h = this.hiddenEntry;
     if (h && h.mats) {
-      for (const g of h.mats.gates.gateT.value) g.set(0, 0);
+      h.mats.gates.gateT.value.fill(0);
       h.mats.gates.foot.value = -1e4;
     }
     const lamps = app.lamps ? app.lamps.boxes() : [];

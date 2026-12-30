@@ -47,8 +47,8 @@ export const roomLight = {
 export const GATES = 4;
 /** What stands beside a thing on the shelf: its neighbours' corners (x, z) and tops. One set per book. */
 export const makeGates = () => ({
-  gateC: { value: Array.from({ length: GATES * 2 }, () => new THREE.Vector4()) },
-  gateT: { value: Array.from({ length: GATES }, () => new THREE.Vector2()) }, // −1 it stands to the left, 1 to the right, 0 none; its top
+  gateC: { value: new Float32Array(GATES * 2 * 4) },
+  gateT: { value: new Float32Array(GATES * 2) }, // −1 it stands to the left, 1 to the right, 0 none; its top
   foot: { value: -1e4 }, // the height of what it stands on
 });
 /** Nothing beside it. */
