@@ -246,6 +246,17 @@ export class GrimmorySync {
     m = this.live(id);
     if (!marks || !m) return;
     const since = m.g.edited || 0;
+    // Skip expensive EPUB Concordance.open() if neither side has any bookmarks/highlights to sync
+    if (m.g.type !== 'PDF' && !since && !Object.keys(m.g.flags || {}).length && !Object.keys(m.g.lit || {}).length && !(m.bookmarks && m.bookmarks.length)) {
+      const [rf, rn] = await Promise.all([grimmory.flags(m.g.id), grimmory.notes(m.g.id)]);
+      if (!rf.length && !rn.length) {
+        await this.change(id, (g, now) => {
+          g.set = settingOf(now);
+          g.at = Date.now();
+        });
+        return;
+      }
+    }
     const c = await this.beside(m);
     try {
       await this.flags(id, c);

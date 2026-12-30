@@ -246,10 +246,15 @@ export class Reader {
         this.requestPage(d.from + 1, 1);
         this.requestPage(d.from, 1);
         this.requestPage(d.from - 1, 1);
-        readOutline(doc).then((o) => {
-          this.outline = o;
-          app.ui.onOutline && app.ui.onOutline(o);
-        });
+        if (this.meta.outline && this.meta.outline.length) {
+          this.outline = this.meta.outline;
+          app.ui.onOutline && app.ui.onOutline(this.outline);
+        } else {
+          readOutline(doc).then((o) => {
+            this.outline = o;
+            app.ui.onOutline && app.ui.onOutline(o);
+          });
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -615,10 +620,17 @@ export class Reader {
     const book = this.model;
     const air = this.flights.length || this.lifted || this.fan;
     if (this.meta.rtl) this.turnLight();
-    if (this.openness < 1) this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
-    else if (this.rigStale || (this.lightStale && !air)) {
-      this.rigStale = this.lightStale = false;
-      book.relight();
+    if (this.openness < 1) {
+      if (this._lightOpen == null || Math.abs(this.openness - this._lightOpen) >= 0.06) {
+        this._lightOpen = this.openness;
+        this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
+      }
+    } else {
+      this._lightOpen = null;
+      if (this.rigStale || (this.lightStale && !air)) {
+        this.rigStale = this.lightStale = false;
+        book.relight();
+      }
     }
     if (book.job && !book.work(this.app.stepping ? 1e9 : air ? 2 : 5)) this.app.invalidate();
   }

@@ -753,7 +753,7 @@ export function spineArt(meta, look, arc, H, face, aniso, res = 66) {
 
 // ------------------------------------------------------------------ the cover
 /** A typeset cover W × H cm: title, ornament and author in a border. */
-export function coverArt(meta, look, W, H, aniso, res = 72) {
+export function coverArt(meta, look, W, H, aniso, res = 48) {
   const x = sheet(W, H, Math.min(res, 1024 / W));
   const k = Math.min(W / 15.5, H / 22);
   const die = dieOf(look);

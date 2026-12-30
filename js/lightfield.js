@@ -182,20 +182,21 @@ export class LightField {
       }
   }
 
-  /** Light the pages at rest, all at once. */
+  /** Light the pages during the opening swing (fast 7-row × 2-bounce pass; relight() refines to full 13×4 once open). */
   bake(rig) {
-    for (const _ of this.steps(rig)); // eslint-disable-line no-unused-vars
+    for (const _ of this.steps(rig, true)); // eslint-disable-line no-unused-vars
   }
 
   /** … or a row at a time (a generator), so a frame need never wait for it; what is shown changes at the end. */
-  *steps(rig) {
+  *steps(rig, fast = false) {
     const { e, k: ek, v, px, pz, nx, nz, hl, hr, dl, dr, Hp } = this;
     const m = 2 * NS;
     const lean = rig.dome.lean || [0, 0];
     e.fill(0);
     ek.fill(0);
     v.fill(0);
-    for (let r = 0; r < NR; r++) {
+    const step = fast ? 2 : 1;
+    for (let r = 0; r < NR; r += step) {
       const y = (ROWS[r] - 0.5) * Hp;
       const e0 = Hp / 2 - y; // to the head and to the tail
       const e1 = Hp / 2 + y;
@@ -271,7 +272,17 @@ export class LightField {
         v[q + 1] = vy;
         v[q + 2] = vz;
       }
-      this.bounce(r);
+      this.bounce(r, fast ? 2 : 4);
+      if (fast && r > 0) {
+        const a = (r - 2) * m * 4;
+        const b = r * m * 4;
+        const mid = (r - 1) * m * 4;
+        for (let q = 0; q < m * 4; q++) {
+          e[mid + q] = 0.5 * (e[a + q] + e[b + q]);
+          ek[mid + q] = 0.5 * (ek[a + q] + ek[b + q]);
+          v[mid + q] = 0.5 * (v[a + q] + v[b + q]);
+        }
+      }
       yield;
     }
     this.show();
@@ -314,7 +325,7 @@ export class LightField {
   }
 
   /** Light the pages throw at each other, over and over until it settles (one row up the page). */
-  bounce(r) {
+  bounce(r, iters = 4) {
     const { e, k: ek, v, K, KD, rho, nx, nz, Hp } = this;
     const m = 2 * NS;
     const y = (ROWS[r] - 0.5) * Hp;
@@ -351,7 +362,7 @@ export class LightField {
       const d2 = KD[q] * KD[q];
       KW[w] = K[q] * 0.5 * (e0 / Math.sqrt(e02 + d2) + e1 / Math.sqrt(e12 + d2));
     }
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < iters; n++) {
       S.fill(0);
       for (let w = 0; w < np; w++) {
         const a = PA[w];
