@@ -676,8 +676,8 @@ export class Reader {
     this.rigNow();
     this.setTable();
     fitPages(this.app.shared.paper);
-    if (this.sheets.length || this.flew) this.model.fly(renderer, this.sheets);
-    this.flew = this.sheets.length > 0;
+    if (!this.app.perf && (this.sheets.length || this.flew)) this.model.fly(renderer, this.sheets);
+    this.flew = !this.app.perf && this.sheets.length > 0;
     const g = this.model.group;
     g.updateWorldMatrix(true, false);
     lightUniforms.eye.value.copy(camera.position).applyMatrix4(_m.copy(g.matrixWorld).invert());
