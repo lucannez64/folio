@@ -25,6 +25,23 @@ export class PageTextures {
    * whether someone is looking at the empty page. once: its texture is of no use to other pages.
    */
   send(canvas, waited, there, once = false) {
+    if (canvas.bitmap) {
+      const bmp = canvas.bitmap;
+      const tex = new THREE.Texture(bmp);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.anisotropy = this.aniso;
+      tex.needsUpdate = true;
+      tex.onUpdate = () => {
+        bmp.close && bmp.close();
+        tex.onUpdate = null;
+      };
+      canvas.bitmap = null;
+      there(tex);
+      return;
+    }
     const { width: W, height: H } = canvas;
     const data = canvas.data;
     if (data) {

@@ -14,7 +14,10 @@ const AHEAD = 4; // spreads got ready beyond the neighbours of the open one
 
 /** A page's picture isn't needed any more: a canvas, or what a painter has sent (painter.js). */
 const letGo = (pic) => {
-  if (pic.data) pic.data = null;
+  if (pic.bitmap) {
+    pic.bitmap.close && pic.bitmap.close();
+    pic.bitmap = null;
+  } else if (pic.data) pic.data = null;
   else pic.width = pic.height = 1;
 };
 
@@ -159,7 +162,7 @@ export class Pages {
   showPage(n, canvas, height) {
     let rec = this.pages.get(n);
     if (!rec) this.pages.set(n, (rec = { tex: null, h: 0, pending: 0 }));
-    if (canvas.getContext ? canvas.width < 2 : !canvas.data) {
+    if (canvas.getContext ? canvas.width < 2 : !canvas.data && !canvas.bitmap) {
       // (asked for twice, and somebody has let go of it already: it would come out black)
       if (rec.pending === height) rec.pending = 0;
       this.requestPage(n, 0, height);

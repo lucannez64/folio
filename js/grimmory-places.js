@@ -311,6 +311,11 @@ export class Concordance {
     const made = await store.getMade(this.id);
     if (!made || !made.src) throw new Error('the EPUB is missing');
     this.src = await readEpub(made.src);
+    const cached = await notes.getAlign(this.id, this.setting);
+    if (cached && cached.length === this.pages) {
+      this.at = cached;
+      return this;
+    }
     let text = await notes.getText(this.id);
     if (!text || text.length !== this.pages) {
       const doc = await this.pdf();
@@ -336,6 +341,7 @@ export class Concordance {
       }
     }
     this.at = await align(this.src.s, folded);
+    notes.putAlign(this.id, this.setting, this.at);
     return this;
   }
 

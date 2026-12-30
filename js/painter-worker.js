@@ -30,30 +30,36 @@ const jobs = {
     const canvas = await renderPageToCanvas(doc, n, W, H, { press, part });
     if (filtered || !canvas) return [{ filtered: true }];
     if (part) ({ width: W, height: H } = canvas);
-    const { data } = canvas.getContext('2d').getImageData(0, 0, W, H);
     const took = performance.now() - t;
-    const out = { width: W, height: H, data, typed: canvas.typed, words: canvas.words, native: canvas.native, piece: canvas.piece, took };
+    const out = { width: W, height: H, typed: canvas.typed, words: canvas.words, native: canvas.native, piece: canvas.piece, took };
     if (sample) {
       out.tone = marginTone(canvas);
       out.inner = innerMargin(canvas, right);
     }
-    // (its small picture, and the one to be kept, aren't waited for)
+    // Prepare small thumbnail canvas before transferring the main canvas to an ImageBitmap
+    let small = null;
+    if (thumb) {
+      small = makeCanvas(Math.round((thumb * W) / H), thumb);
+      const x = small.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(canvas, 0, 0, small.width, thumb);
+    }
+    const wantWhole = heavy && took > heavy;
+    const wholePromise = wantWhole ? canvasToBlob(canvas, 'image/jpeg', 0.93).catch(() => null) : null;
+    const bitmap = canvas.transferToImageBitmap();
+    out.bitmap = bitmap;
     setTimeout(async () => {
       const more = { id, more: true };
       try {
-        if (thumb) {
-          const small = makeCanvas(Math.round((thumb * W) / H), thumb);
-          const x = small.getContext('2d', { willReadFrequently: true });
-          x.imageSmoothingQuality = 'high';
-          x.drawImage(canvas, 0, 0, small.width, thumb);
+        if (small) {
           more.thumb = await canvasToBlob(small, 'image/jpeg', 0.8);
+          small.width = small.height = 1;
         }
-        if (heavy && took > heavy) more.whole = await canvasToBlob(canvas, 'image/jpeg', 0.93);
+        if (wholePromise) more.whole = await wholePromise;
       } catch {}
-      canvas.width = canvas.height = 1;
       self.postMessage(more);
     });
-    return [out, [data.buffer]];
+    return [out, [bitmap]];
   },
 };
 

@@ -41,6 +41,22 @@ export async function putText(id, pages) {
   } catch {}
 }
 
+/** Cached Grimmory EPUB→page alignment, keyed by book setting. */
+export async function getAlign(id, setting) {
+  try {
+    const r = await done((await store('text', 'readonly')).get(`align:${id}`));
+    return r && r.v === VERSION && r.setting === setting ? r.at : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function putAlign(id, setting, at) {
+  try {
+    await done((await store('text', 'readwrite')).put({ id: `align:${id}`, v: VERSION, setting, at }));
+  } catch {}
+}
+
 /** The small pictures there are of a book's pages: Map(page → Blob). */
 export async function getThumbs(id) {
   try {

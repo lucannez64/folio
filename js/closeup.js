@@ -189,7 +189,10 @@ export class CloseUp {
       const still = () => this.turn === turn && r.visit === visit && press === r.press;
       if (!canvas) continue;
       if (!still()) {
-        if (!canvas.data) canvas.width = canvas.height = 1;
+        if (canvas.bitmap) {
+          canvas.bitmap.close && canvas.bitmap.close();
+          canvas.bitmap = null;
+        } else if (!canvas.data) canvas.width = canvas.height = 1;
         return;
       }
       await new Promise((done) =>
