@@ -98,9 +98,9 @@ export class Pages {
     // is laid on the tilted page, so it is made finer
     const fit = this.readFit();
     const onScreen = ((this.d.Hp * fit.scale) / (2 * Math.tan((app.camera.fov * Math.PI) / 360) * fit.dist)) * app.height * app.renderer.getPixelRatio();
-    const finer = app.perf ? 1.15 : 1.35;
+    const finer = app.perf ? 1.25 : FINER;
     // (a page alone fills the screen: finer than this it needn't be, and the images are large)
-    this.texH = Math.round(clamp(this.alone ? Math.max(onScreen * finer, onScreen * this.alone * 1.15) : onScreen * finer, 1024, max));
+    this.texH = Math.round(clamp(this.alone ? Math.max(onScreen * finer, onScreen * this.alone * 1.25) : onScreen * finer, app.perf ? 1200 : 1600, max));
     this.texMax = max;
   }
 
