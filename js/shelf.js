@@ -452,10 +452,26 @@ export class Shelf {
           if (img) {
             finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
             img.close && img.close();
-          } else setTimeout(typeset, 0);
+          } else {
+      const go = () => {
+        if (e.coverState !== 'loading' || !e.mats) return;
+        const row = this.rows[this.r];
+        if (this.dragging || (row && Math.abs(row.pv.v) > 0.3)) return setTimeout(go, 120);
+        typeset();
+      };
+      setTimeout(go, 40);
+    }
         })
         .catch(typeset);
-    } else setTimeout(typeset, 0);
+    } else {
+      const go = () => {
+        if (e.coverState !== 'loading' || !e.mats) return;
+        const row = this.rows[this.r];
+        if (this.dragging || (row && Math.abs(row.pv.v) > 0.3)) return setTimeout(go, 120);
+        typeset();
+      };
+      setTimeout(go, 40);
+    }
   }
 
   releaseCover(e) {
@@ -853,7 +869,7 @@ export class Shelf {
       const dist = Math.abs(i - pc);
       // (the shelf you look at lets go of covers far from the middle too: before, only other shelves did, so
       // browsing a long shelf kept every cover passed on the GPU)
-      if (current && dist < 4.5) this.ensureCover(e);
+      if (current && dist < 14 && e.model) this.ensureCover(e);
       else if (e.coverState === 'ready' && (current ? dist > 30 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
     }
 
