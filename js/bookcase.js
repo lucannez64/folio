@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothDamp, smoothstep } from './anim.js';
 import { makeSkin } from './binding.js';
 import { SHELF_SCALE as S } from './book3d.js';
-import { Board, caseFor, findNode, heightsOf, homeOf, plan, seenIn, showCover, treeOf } from './casebooks.js';
+import { Board, caseFor, findNode, heightsOf, homeOf, plan, seenIn, showCover, sizeOf, treeOf } from './casebooks.js';
 import { CROWN, DEEP, FOOT, FRONT, HEAD, LAMP, PITCH, SPINES, STILE, THICK, dropJoinery, joinery, lookOf, woodOf } from './casework.js';
 import { makeNiche } from './niche.js';
 import { bare } from './places.js';
@@ -115,6 +115,20 @@ export class Bookcase {
       this.anew = setTimeout(() => this.open && this.refresh(), 60);
     }
   }
+  /** One book's looks have changed: its board is painted again behind the one that stands there, and takes its place. */
+  repaint(meta) {
+    for (const c of this.cases)
+      for (let i = 0; i < (c.boards?.length || 0); i++) {
+        const it = c.boards[i].items.find((x) => x.meta?.id === meta.id);
+        if (!it) continue;
+        const d = sizeOf(this.app, meta);
+        if (d.T !== it.d.T || d.Hc !== it.d.Hc || d.Wc !== it.d.Wc) return this.stale(); // (it takes another room now)
+        it.meta = meta;
+        const u = c.units.get(i);
+        if (u) u.old = this.mended = true;
+      }
+    this.stir();
+  }
   resize() {
     this.clear();
     if (!this.on) return;
@@ -139,6 +153,7 @@ export class Bookcase {
   }
   drop(u) {
     u.board.dispose();
+    u.next?.dispose();
     u.wood.material.dispose();
     u.fly?.dispose();
     u.group.parent?.remove(u.group);
@@ -234,13 +249,33 @@ export class Bookcase {
     niche.caseBox.value.copy(c.niche.caseBox.value);
     niche.caseRow.value.set(PITCH, PITCH, THICK, c.boards.length); // (its own space: the board's top is at 0)
     niche.caseFrom.value = i;
-    const board = new Board(this.app, c.boards[i], { wide: this.inner, dots: this.dots, niche, maxPicture: Math.min(4096, this.app.renderer.capabilities.maxTextureSize) });
+    const board = this.painted(c, i, niche);
     const wood = new THREE.Mesh(this.frame.board, this.skin(niche));
     wood.frustumCulled = false;
     u = { i, board, wood, niche, group: new THREE.Group().add(wood, board.mesh), e: 0 };
     c.body.add(u.group);
     c.units.set(i, u);
     return u;
+  }
+  painted(c, i, niche) {
+    return new Board(this.app, c.boards[i], { wide: this.inner, dots: this.dots, niche, maxPicture: Math.min(4096, this.app.renderer.capabilities.maxTextureSize) });
+  }
+  /** A board whose books have changed their looks: the new picture of it, once it is whole, for the old. True when swapped. */
+  mend(c, u, ms) {
+    if (!u.next) {
+      u.next = this.painted(c, u.i, u.niche);
+      u.old = false; // (what changes from here on is for the next time round)
+    }
+    // (not under books that are on their way)
+    if (!u.next.work(ms) || this.fliers.length) return false;
+    u.group.remove(u.board.mesh);
+    u.board.dispose();
+    u.fly?.dispose();
+    u.fly = null;
+    u.board = u.next;
+    u.next = null;
+    u.group.add(u.board.mesh);
+    return true;
   }
   /** The boards that can be seen of it (and one to either side). → is all of it there? */
   furnishBoards(c, ms) {
@@ -268,11 +303,11 @@ export class Bookcase {
       }
     }
     for (const i of want) {
-      const { board } = c.units.get(i);
-      if (board.done) continue;
+      const u = c.units.get(i);
+      if (u.board.done && !u.old && !u.next) continue;
       const left = until - performance.now();
       if (left <= 0) return { done: false, changed };
-      if (board.work(left)) changed = true;
+      if (u.board.done ? this.mend(c, u, left) : u.board.work(left)) changed = true;
       else done = false;
     }
     return { done, changed };
@@ -311,6 +346,7 @@ export class Bookcase {
         Object.assign(c, { group: null, mats: [] });
       }
     this.fresh = true;
+    this.mended = false;
     return false;
   }
 
@@ -730,9 +766,9 @@ export class Bookcase {
     if (!this.on) {
       if (app.reader.isOpen && app.reader.phase === 'reading' && this.frame) this.clear();
       // (somebody who has used it finds it ready)
-      if (this.fresh || !this.used || app.reader.isOpen || app.lexicon.on || !app.metas.length || app.shelf.dragging) this.idle = 0;
+      if ((this.fresh && !this.mended) || !this.used || app.reader.isOpen || app.lexicon.on || !app.metas.length || app.shelf.dragging) this.idle = 0;
       else if ((this.idle += dt) > 1.2) {
-        if (this.cases.length && !this.building) {
+        if (this.cases.length && !this.building && !this.fresh) {
           this.cases.forEach((c) => this.lower(c));
           this.cases = [];
         }

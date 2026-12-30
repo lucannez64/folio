@@ -976,7 +976,7 @@ class App {
     if (retexture) {
       this.shelf.refreshEntry(meta);
       this.sayTitles();
-      this.bookcase.stale();
+      this.bookcase.repaint(meta);
       if (this.reader.isOpen && this.reader.meta.id === meta.id) this.reader.applyPaper(); // (its boards and endpapers, as it lies open)
     }
     this.invalidate();
@@ -1002,7 +1002,7 @@ class App {
       this.recover(meta);
     }
     this.updateMeta(meta, { retexture: true });
-    if (this.theme === 'color') this.setTheme(look);
+    if (this.theme === 'color' && this.currentMeta()?.id === meta.id) this.setTheme(look); // (the room takes its colour from the book in front)
   }
 
   /** A picture of yours on the front board; the binding takes its colour, as it does from a printed cover. */
