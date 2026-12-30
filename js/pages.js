@@ -253,15 +253,8 @@ export class Pages {
     const { blob, typed } = (await pagestore.get(this.meta.id, n, height, this.press ? this.press.key : '')) || {};
     if (!blob) return null;
     try {
-      const img = await createImageBitmap(blob);
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      c.typed = typed;
-      c.inStrips = PAINTS_ITSELF; // (pagetex.js)
-      c.getContext('2d', { willReadFrequently: PAINTS_ITSELF }).drawImage(img, 0, 0);
-      img.close && img.close();
-      return c;
+      const bitmap = await createImageBitmap(blob, { imageOrientation: 'flipY' });
+      return { width: bitmap.width, height: bitmap.height, bitmap, typed };
     } catch {
       return null;
     }

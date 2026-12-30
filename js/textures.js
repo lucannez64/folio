@@ -201,23 +201,28 @@ export function standInPage(aspect = 0.7, { lines = true, tone = null } = {}) {
 }
 
 /** A PDF's own first page as a cover: as large as the board, cut off where it is too long or too wide. */
-export function coverPicture(image, aspect) {
+export function coverPicture(image, aspect, gpu = false) {
   const { width: iw, height: ih } = image;
   const W = Math.round(Math.min(1024, Math.max(512, Math.min(iw, ih * aspect))));
   const H = Math.round(W / aspect);
   const c = makeCanvas(W, H);
-  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const ctx = c.getContext('2d', gpu ? undefined : { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
   const s = Math.max(W / iw, H / ih);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
+  if (gpu) {
+    ctx.translate(0, H);
+    ctx.scale(1, -1);
+  }
   ctx.drawImage(image, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
   return c;
 }
 
 /** A picture as a binding's artwork: printed on it, nothing pressed in (GPU CanvasTexture, no getImageData readback). */
-export function printedTexture(canvas, aniso = 8) {
+export function printedTexture(canvas, aniso = 8, preflipped = false) {
   const t = new THREE.CanvasTexture(canvas);
+  if (preflipped) t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;

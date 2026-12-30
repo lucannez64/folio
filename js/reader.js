@@ -621,7 +621,7 @@ export class Reader {
     const air = this.flights.length || this.lifted || this.fan;
     if (this.meta.rtl) this.turnLight();
     if (this.openness < 1) {
-      if (this._lightOpen == null || Math.abs(this.openness - this._lightOpen) >= 0.06) {
+      if (this._lightOpen == null || Math.abs(this.openness - this._lightOpen) >= 0.15) {
         this._lightOpen = this.openness;
         this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
       }

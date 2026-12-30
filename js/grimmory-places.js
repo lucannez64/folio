@@ -109,8 +109,8 @@ export async function readEpub(blob) {
     }
     s += bits.join('');
     part.b = s.length;
-    if (performance.now() - lastYield > 6) {
-      await breath();
+    if (performance.now() - lastYield > 4) {
+      await new Promise((r) => setTimeout(r, 16));
       lastYield = performance.now();
     }
   }
@@ -245,8 +245,8 @@ export async function align(s, pages) {
   let lastYield = performance.now();
   for (let i = 0; i < pages.length; i++) {
     const p = pages[i];
-    if (performance.now() - lastYield > 6) {
-      await breath();
+    if (performance.now() - lastYield > 4) {
+      await new Promise((r) => setTimeout(r, 16));
       lastYield = performance.now();
     }
     const w = Math.min(W, p.length);

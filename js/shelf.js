@@ -436,10 +436,16 @@ export class Shelf {
     e.coverState = 'loading';
     const finish = (tex) => {
       if (e.coverState !== 'loading' || !e.mats) return tex.dispose();
-      e.coverTex = tex;
-      setBindingArt(e.mats.cover, e.coverTex);
-      e.mats.cover.color.set(0xffffff);
-      e.coverState = 'ready';
+      const apply = () => {
+        if (e.coverState !== 'loading' || !e.mats) return tex.dispose();
+        this.app.renderer.initTexture(tex);
+        e.coverTex = tex;
+        setBindingArt(e.mats.cover, e.coverTex);
+        e.mats.cover.color.set(0xffffff);
+        e.coverState = 'ready';
+        this.app.invalidate();
+      };
+      (this._coverQ ||= []).push(apply);
       this.app.invalidate();
     };
     // a typeset cover is stamped into the binding; a PDF's own cover, or a picture of yours, is printed on it
@@ -450,7 +456,7 @@ export class Shelf {
         .then((blob) => (blob ? createImageBitmap(blob) : null))
         .then((img) => {
           if (img) {
-            finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
+            finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc, true), this.app.maxAniso, true));
             img.close && img.close();
           } else typeset();
         })
@@ -713,6 +719,10 @@ export class Shelf {
       moving = true;
     }
     for (let ri = 0; ri < this.rows.length; ri++) if (this.updateRow(this.rows[ri], ri, dt)) moving = true;
+    if (this._coverQ && this._coverQ.length) {
+      this._coverQ.shift()();
+      if (this._coverQ.length) moving = true;
+    }
     if (this.manageBuilt()) moving = true;
     // arranged books glide in from where they stood
     for (const e of this.all.values())

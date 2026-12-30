@@ -204,7 +204,7 @@ export class LightField {
     e.fill(0);
     ek.fill(0);
     v.fill(0);
-    const step = fast ? 2 : 1;
+    const step = fast ? 3 : 1;
     // Precompute column-invariant sky terms once (independent of row y)
     const cSl = (this._cSl ||= new Float32Array(m));
     const cSr = (this._cSr ||= new Float32Array(m));
@@ -291,15 +291,20 @@ export class LightField {
         v[q + 1] = vy;
         v[q + 2] = vz;
       }
-      this.bounce(r, fast ? 2 : 4);
+      this.bounce(r, fast ? 1 : 4);
       if (fast && r > 0) {
-        const a = (r - 2) * m * 4;
+        const prev = r - step;
+        const a = prev * m * 4;
         const b = r * m * 4;
-        const mid = (r - 1) * m * 4;
-        for (let q = 0; q < m * 4; q++) {
-          e[mid + q] = 0.5 * (e[a + q] + e[b + q]);
-          ek[mid + q] = 0.5 * (ek[a + q] + ek[b + q]);
-          v[mid + q] = 0.5 * (v[a + q] + v[b + q]);
+        for (let k = 1; k < step; k++) {
+          const mid = (prev + k) * m * 4;
+          const t = k / step;
+          const u = 1 - t;
+          for (let q = 0; q < m * 4; q++) {
+            e[mid + q] = u * e[a + q] + t * e[b + q];
+            ek[mid + q] = u * ek[a + q] + t * ek[b + q];
+            v[mid + q] = u * v[a + q] + t * v[b + q];
+          }
         }
       }
       yield;

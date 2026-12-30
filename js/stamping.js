@@ -16,11 +16,11 @@ const BLIND = '#0f0';
 const LABEL = '#00f';
 
 // ------------------------------------------------------------------ the picture
-function sheet(w, h, res) {
+function sheet(w, h, res, gpu = false) {
   const c = document.createElement('canvas');
   c.width = Math.max(48, Math.round(w * res));
   c.height = Math.max(48, Math.round(h * res));
-  const x = c.getContext('2d', { willReadFrequently: true });
+  const x = c.getContext('2d', gpu ? undefined : { willReadFrequently: true });
   x.fillStyle = '#000';
   x.fillRect(0, 0, c.width, c.height);
   x.globalCompositeOperation = 'lighter';
@@ -628,7 +628,7 @@ export function cordsOf(look, H, face) {
  */
 export function spineArt(meta, look, arc, H, face, aniso, res = 66, gpu = false) {
   const style = look.spineStyle === 'mono' || look.spineStyle === 'sans' ? look.spineStyle : 'serif';
-  const x = sheet(arc, H, Math.min(res, 1536 / H));
+  const x = sheet(arc, H, Math.min(res, 1536 / H), gpu);
   const k = H / 23; // everything in proportion to a book 23 cm high
   const die = dieOf(look);
   const label = style === 'mono' ? labelOf(look, meta.title || '') : null;
@@ -765,7 +765,7 @@ export function spineArt(meta, look, arc, H, face, aniso, res = 66, gpu = false)
 // ------------------------------------------------------------------ the cover
 /** A typeset cover W × H cm: title, ornament and author in a border. */
 export function coverArt(meta, look, W, H, aniso, res = 48, gpu = false) {
-  const x = sheet(W, H, Math.min(res, 1024 / W));
+  const x = sheet(W, H, Math.min(res, 1024 / W), gpu);
   const k = Math.min(W / 15.5, H / 22);
   const die = dieOf(look);
   const mid = W / 2;

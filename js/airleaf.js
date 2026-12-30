@@ -272,8 +272,11 @@ export class LeafMesh {
         const x = C[i * 4] + nx * up;
         const z = C[i * 4 + 1] + nz * up;
         let w;
-        if (i >= INNER) w = 1 - smoothstep(0.045, 0.16, Math.hypot(P[q] - x, P[q + 1] - y, P[q + 2] - z));
-        else w = Math.abs(R[o + INNER]);
+        if (i >= INNER) {
+          const dx = P[q] - x, dy = P[q + 1] - y, dz = P[q + 2] - z;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          w = d2 >= 0.0256 ? 0 : d2 <= 0.002025 ? 1 : 1 - smoothstep(0.045, 0.16, Math.sqrt(d2));
+        } else w = Math.abs(R[o + INNER]);
         R[o + i] = sd ? -w : w;
         if (w < 1 && tops) {
           // a stack's round shoulder can stand proud of a leaf passing low over it
@@ -313,8 +316,8 @@ export class LeafMesh {
 const CHARTS = 2 + 2 * MAXL; // the right page, the left page, then each leaf's front and back
 const TILES = 3; // light and opening; what of the window and the flames is seen; the flames' light off the paper
 const NQ = CU * CV;
-const EDGE_C = [0, 3, 6, 9, 13, 16, 19]; // points along a leaf's head and tail …
-const EDGE_R = [0, 2, 5, 7, 9, 12, 14]; // … and up its outer edge
+const EDGE_C = [0, 6, 13, 19]; // points along a leaf's head and tail …
+const EDGE_R = [0, 5, 9, 14]; // … and up its outer edge
 const OUTLINE = (() => {
   const out = EDGE_C.slice();
   for (const j of EDGE_R) if (j && j < NV) out.push(j * N1 + NU);
