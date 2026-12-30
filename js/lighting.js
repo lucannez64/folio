@@ -296,7 +296,6 @@ export class Lighting {
 
   /** Just before a frame is drawn. */
   beforeRender(renderer) {
-    if (this.app && this.app.perf) return;
     const one = this.slots && this.slots[1];
     if (one && one.beam) this.beams.render(renderer, one);
   }

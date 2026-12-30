@@ -613,12 +613,19 @@ export class Reader {
     const book = this.model;
     const air = this.flights.length || this.lifted || this.fan;
     if (this.meta.rtl) this.turnLight();
-    if (this.openness < 1) this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
-    else if (this.rigStale || (this.lightStale && !air)) {
-      this.rigStale = this.lightStale = false;
-      book.relight();
+    if (this.openness < 1) {
+      if (this._lightOpen == null || Math.abs(this.openness - this._lightOpen) >= 0.08) {
+        this._lightOpen = this.openness;
+        this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
+      }
+    } else {
+      this._lightOpen = null;
+      if (this.rigStale || (this.lightStale && !air)) {
+        this.rigStale = this.lightStale = false;
+        book.relight();
+      }
     }
-    if (book.job && !book.work(this.app.stepping ? 1e9 : air ? 2 : 5)) this.app.invalidate();
+    if (book.job && !air && this.phase === 'reading' && !book.work(this.app.stepping ? 1e9 : 4)) this.app.invalidate();
   }
 
 
@@ -676,8 +683,8 @@ export class Reader {
     this.rigNow();
     this.setTable();
     fitPages(this.app.shared.paper);
-    if (!this.app.perf && (this.sheets.length || this.flew)) this.model.fly(renderer, this.sheets);
-    this.flew = !this.app.perf && this.sheets.length > 0;
+    if (this.sheets.length || this.flew) this.model.fly(renderer, this.sheets);
+    this.flew = this.sheets.length > 0;
     const g = this.model.group;
     g.updateWorldMatrix(true, false);
     lightUniforms.eye.value.copy(camera.position).applyMatrix4(_m.copy(g.matrixWorld).invert());

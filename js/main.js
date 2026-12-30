@@ -2018,8 +2018,7 @@ class App {
     this.lighting.beforeRender(this.renderer);
     this.lamps.update();
     this.reader.beforeRender(this.renderer, cam);
-    if (this.stage.mesh) this.stage.mesh.visible = !this.perf;
-    if (!this.perf) this.stage.render(this.renderer, cam);
+    this.stage.render(this.renderer, cam);
     // The page's background is drawn here too, so that every pixel leaves this canvas finished. (A clear canvas over the
     // page would have to ask the browser to add light to it, and not every browser does: some cut it off.)
     this.renderer.setClearColor(this.palette.bg, 1);
