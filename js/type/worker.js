@@ -10,6 +10,7 @@ import { haveScenes, setScenes } from './scenes.js';
 import { isReadingFile, isTei, readReadingFile, readTei } from './tei.js';
 import { Book, plainOf } from './compose.js';
 import { Columns } from './columns.js';
+import { packed } from './pixels.js';
 
 const dir = new URL('../../assets/type/', import.meta.url);
 async function get(name) {
@@ -20,9 +21,23 @@ async function get(name) {
 const bin = async (n) => new Uint8Array(await (await get(n + '.bin')).arrayBuffer());
 const text = async (n) => (await get(n + '.txt')).text();
 
-// ------------------------------------------------------------------ pictures (only the page can unpack them)
+// ------------------------------------------------------------------ pictures
 const asked = new Map();
 let asks = 0;
+const LARGE = 1900; // px: as large as a picture on a page needs to be (textbook.js)
+/** A photograph or a scan, unpacked here: the page is busy with its own, and asking it takes a turn each time. */
+async function unpackHere(bytes, type) {
+  const im = await createImageBitmap(new Blob([bytes], { type }));
+  const k = Math.min(1, LARGE / Math.max(im.width, im.height));
+  const c = new OffscreenCanvas(Math.max(1, Math.round(im.width * k)), Math.max(1, Math.round(im.height * k)));
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(im, 0, 0, c.width, c.height);
+  im.close();
+  return packed(c);
+}
 function picture(bytes, type) {
   // a JPEG goes into the PDF as it is, unless it is far larger than a page needs
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.length < 1.5e6) {
@@ -38,12 +53,16 @@ function picture(bytes, type) {
       i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
     }
   }
-  return new Promise((resolve) => {
-    const n = ++asks;
-    asked.set(n, resolve);
-    const copy = bytes.slice();
-    postMessage({ picture: n, bytes: copy, type }, [copy.buffer]);
-  });
+  // (drawings, and whatever can't be unpacked here, only the page can)
+  const byPage = () =>
+    new Promise((resolve) => {
+      const n = ++asks;
+      asked.set(n, resolve);
+      const copy = bytes.slice();
+      postMessage({ picture: n, bytes: copy, type }, [copy.buffer]);
+    });
+  if (typeof OffscreenCanvas === 'undefined' || /svg/.test(type)) return byPage();
+  return unpackHere(bytes, type).catch(byPage);
 }
 
 // ------------------------------------------------------------------ the books at hand

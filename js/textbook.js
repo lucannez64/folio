@@ -7,6 +7,7 @@ import { openPdf, readOutline } from './pdfdoc.js';
 import { NUMS, pdfNames } from './text.js';
 import * as store from './store.js';
 import { followsWords, moveMarks } from './textmarks.js';
+import { packed } from './type/pixels.js';
 
 export const isText = (f) => /\.(?:epub|txt|text|md|markdown|xml|tei|json|json\.gz)$/i.test(f.name) || /^(?:application\/(?:epub\+zip|(?:tei\+)?xml)|text\/(?:plain|markdown|xml))$/i.test(f.type);
 
@@ -74,23 +75,7 @@ const LARGE = 1900; // px: as large as a picture on a page needs to be
 /** A picture as the PDF takes it: { w, h, jpeg } or { w, h, grey | rgb }. */
 async function unpack(bytes, type) {
   const c = await canvasOf(bytes, type, LARGE, 1400);
-  const { width: w, height: h } = c;
-  const px = c.getContext('2d').getImageData(0, 0, w, h).data;
-  // drawings and signs stay sharp, photographs become a JPEG
-  let grey = true;
-  const seen = new Set();
-  for (let i = 0; i < px.length; i += 4) {
-    if (grey && Math.abs(px[i] - px[i + 1]) + Math.abs(px[i + 1] - px[i + 2]) > 12) grey = false;
-    if (seen.size < 400 && i % 28 === 0) seen.add((px[i] >> 2) | ((px[i + 1] >> 2) << 6) | ((px[i + 2] >> 2) << 12));
-  }
-  if (seen.size >= 400 && !grey) {
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
-    return { w, h, comps: 3, jpeg: new Uint8Array(await blob.arrayBuffer()) };
-  }
-  const n = grey ? 1 : 3;
-  const out = new Uint8Array(w * h * n);
-  for (let i = 0, o = 0; i < px.length; i += 4) for (let k = 0; k < n; k++) out[o++] = px[i + k];
-  return grey ? { w, h, grey: out } : { w, h, rgb: out };
+  return packed(c);
 }
 
 async function canvasOf(bytes, type, large, drawn = 0) {

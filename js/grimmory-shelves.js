@@ -190,11 +190,11 @@ export class GrimmoryShelves {
     if (this.fetching.has(was.id)) return;
     if (!grimmory.on) return app.ui.openGrimmory();
     this.fetching.add(was.id);
-    const say = (p) => app.ui.toast(`Fetching ${was.title}`, 600000, p);
+    const say = (p, doing = 'Fetching') => app.ui.toast(`${doing} ${was.title}`, 600000, p);
     try {
       say(0.02);
-      const file = await grimmory.file(row, { step: (p) => say(p * 0.8) });
-      const res = await importFiles([file], app.metas.filter((m) => m.id !== was.id), (i, n) => say(0.8 + (0.2 * (i + 0.5)) / n), {
+      const file = await grimmory.file(row, { step: (p) => say(p) });
+      const res = await importFiles([file], app.metas.filter((m) => m.id !== was.id), (i, n, name) => say(name ? 0.02 : (i + 0.5) / n, 'Setting the pages of'), {
         about: { source: sourceOf(row), title: row.title, author: row.author, sure: true, step: () => {} },
         shelf: was.shelf,
         shelfName: was.shelfName,
@@ -216,7 +216,10 @@ export class GrimmoryShelves {
         app.metas = await store.listBooks();
         app.libraryDirty = true;
       } else await app.loadLibrary(meta.id);
-      await app.grimmory.link(meta.id, row);
+      // (syncs go one after another, and others may be ahead: it doesn't wait long for its own, which turns to your place
+      // when it gets there)
+      const linked = app.grimmory.link(meta.id, row).catch((e) => console.warn('grimmory link', was.title, e));
+      await Promise.race([linked, new Promise((r) => setTimeout(r, 1500))]);
       app.ui.hideToast();
       if (!busy && !app.reader.active) app.openBookById(meta.id, at);
     } catch (e) {

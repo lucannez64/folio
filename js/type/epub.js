@@ -201,7 +201,7 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
       continue;
     }
     cut.doc(d);
-    if (step && ++k % 8 === 0) step(k / docs.length);
+    if (step && ++k % 8 === 0) step((0.4 * k) / docs.length);
   }
   for (const [id, nodes] of taken.notes) {
     const c = new Cutter({ ...story, blocks: [] }, new Map(), { nodes: new Set(), refs: taken.refs, notes: new Map(), marks: taken.marks }, ids);
@@ -219,13 +219,24 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
 
   // pictures, once each
   const drawn = new Set([...story.blocks, ...[...story.notes.values()].flat()].flatMap((b) => [...(b.runs || []), ...(b.rows || []).flat().flatMap((x) => x.runs)]).filter((r) => r.im).map((r) => (delete r.node, r.im)));
-  for (const b of [...story.blocks, ...[...drawn].map((key) => ({ k: 'img', key, letter: 1 }))]) {
-    if (b.k !== 'img' || story.images.has(b.key)) continue;
-    const it = [...items.values()].find((x) => x.href === b.key);
-    const own = story.drawings && story.drawings.get(b.key);
-    const data = own || (await zip.read(b.key));
-    const im = data && (await picture(data, own ? 'image/svg+xml' : it ? it.type : '').catch(() => null));
-    if (im && ((im.w > 24 && im.h > 24) || b.letter)) story.images.set(b.key, { ...im, key: b.key });
+  // (several at once, some books have thousands; taken up in the order they were asked for)
+  const wanted = new Map(); // key → is it (also) a letter in a line
+  for (const b of [...story.blocks, ...[...drawn].map((key) => ({ k: 'img', key, letter: 1 }))]) if (b.k === 'img') wanted.set(b.key, wanted.get(b.key) || b.letter);
+  const keys = [...wanted.keys()];
+  const types = new Map([...items.values()].map((x) => [x.href, x.type]));
+  for (let i = 0; i < keys.length; i += 16) {
+    const some = keys.slice(i, i + 16);
+    if (step && keys.length > 64) step(0.4 + (0.6 * i) / keys.length);
+    const got = await Promise.all(
+      some.map(async (key) => {
+        const own = story.drawings && story.drawings.get(key);
+        const data = own || (await zip.read(key));
+        return data && picture(data, own ? 'image/svg+xml' : types.get(key) || '').catch(() => null);
+      }),
+    );
+    got.forEach((im, k) => {
+      if (im && ((im.w > 24 && im.h > 24) || wanted.get(some[k]))) story.images.set(some[k], { ...im, key: some[k] });
+    });
   }
   // (one no larger than a letter was a letter: the paragraph it stood in is one again)
   const kept = [];
