@@ -240,7 +240,7 @@ export class Reader {
         this.doc = doc;
         this.docs = [doc];
         this.readText(doc);
-        if (this.meta.size / d.pages > 24e3 || this.meta.size < 80e6) this.moreHands(); // (two workers: left & right pages render in parallel)
+        // (second worker is hired after the opening animation finishes so it doesn't stutter the swing)
         // your place first, then the pages seen while opening
         this.prefetchSpread(this.sTarget, 0);
         this.requestPage(d.from + 1, 1);
@@ -564,7 +564,13 @@ export class Reader {
     this.app.stage.strength = 0;
     this.app.ui.pokeChrome();
     this.app.ui.onOpened && this.app.ui.onOpened();
-    this.lightStale = true;
+    const v = this.visit;
+    setTimeout(() => {
+      if (!this.active || this.visit !== v) return;
+      this.lightStale = true;
+      this.app.invalidate();
+      if (this.meta.size / this.d.pages > 24e3 || this.meta.size < 80e6) this.moreHands();
+    }, 350);
     this.side = this.sideOf(this.sTarget, this.side);
     this.home();
     this.updateBar(); // (one page in view, or both)
@@ -614,7 +620,7 @@ export class Reader {
     const air = this.flights.length || this.lifted || this.fan;
     if (this.meta.rtl) this.turnLight();
     if (this.openness < 1) {
-      if (this._lightOpen == null || Math.abs(this.openness - this._lightOpen) >= 0.08) {
+      if (this._lightOpen == null) {
         this._lightOpen = this.openness;
         this.meta.rtl ? book.lightStill(book.hL, book.hR) : book.lightPages();
       }
