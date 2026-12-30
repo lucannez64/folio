@@ -203,7 +203,7 @@ export function standInPage(aspect = 0.7, { lines = true, tone = null } = {}) {
 /** A PDF's own first page as a cover: as large as the board, cut off where it is too long or too wide. */
 export function coverPicture(image, aspect) {
   const { width: iw, height: ih } = image;
-  const W = Math.round(Math.min(1024, Math.max(512, Math.min(iw, ih * aspect))));
+  const W = Math.round(Math.min(640, Math.max(384, Math.min(iw, ih * aspect))));
   const H = Math.round(W / aspect);
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d', { willReadFrequently: true });
