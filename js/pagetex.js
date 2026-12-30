@@ -45,19 +45,22 @@ export class PageTextures {
   /** Once a frame: a little more of what's waiting. busy: something is moving. */
   step(busy) {
     if (!this.jobs.length) return;
-    const end = performance.now() + (busy ? 2 : 9);
+    const end = performance.now() + (busy ? 1.5 : 8);
     let job = null;
     do {
       job = this.jobs.find((j) => j.waited()) || this.jobs[0];
-      if (!this.strip(job)) continue;
+      if (!this.strip(job, busy)) {
+        if (busy) break;
+        continue;
+      }
       this.jobs.splice(this.jobs.indexOf(job), 1);
       job.data = null;
       job.there(job.tex);
-    } while (this.jobs.length && (performance.now() < end || (job.waited() && performance.now() < end + 8)));
+    } while (this.jobs.length && (performance.now() < end || (!busy && job.waited() && performance.now() < end + 6)));
   }
 
   /** The next strip of a page; true once all of it is there. */
-  strip(job) {
+  strip(job, busy = false) {
     const { renderer } = this;
     const gl = renderer.getContext();
     const { W, H } = job;
@@ -70,7 +73,7 @@ export class PageTextures {
       gl.generateMipmap(gl.TEXTURE_2D);
       return true;
     }
-    const h = Math.min(H - job.row, Math.max(16, Math.round(STRIP / W)));
+    const h = Math.min(H - job.row, Math.max(16, Math.round((busy ? STRIP * 0.5 : STRIP) / W)));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);

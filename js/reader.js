@@ -625,7 +625,7 @@ export class Reader {
         book.relight();
       }
     }
-    if (book.job && !air && this.phase === 'reading' && !book.work(this.app.stepping ? 1e9 : 4)) this.app.invalidate();
+    if (book.job && !air && this.phase === 'reading' && !book.work(this.app.stepping ? 1e9 : 2)) this.app.invalidate();
   }
 
 

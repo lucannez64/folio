@@ -36,7 +36,7 @@ const GONE = { back: 46, near: 20, low: 15 }; // where the books of the shelves 
 // size and its place on the shelf), so a library of hundreds costs what fifty do.
 const BUILD_NEAR = 14;
 const BUILD_FAR = 22;
-const BUILD_PER_FRAME = 2;
+const BUILD_PER_FRAME = 1;
 
 
 function newRow(src = {}) {
@@ -713,7 +713,7 @@ export class Shelf {
       moving = true;
     }
     for (let ri = 0; ri < this.rows.length; ri++) if (this.updateRow(this.rows[ri], ri, dt)) moving = true;
-    if (this.manageBuilt()) moving = true;
+    if (!this.dragging && this.manageBuilt()) moving = true;
     // arranged books glide in from where they stood
     for (const e of this.all.values())
       if (e.off) {

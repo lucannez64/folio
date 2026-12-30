@@ -67,7 +67,7 @@ export class GrimmorySync {
     window.addEventListener('online', () => this.look(true));
     document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.look()));
     window.addEventListener('pagehide', () => this.leave());
-    this.look(true);
+    setTimeout(() => this.look(true), 2500);
   }
 
   say(state) {
@@ -306,7 +306,7 @@ export class GrimmorySync {
     let c = this.books.get(m.id);
     if (c && c.setting === settingOf(m)) return c;
     c = await new Concordance(m).open();
-    for (const [id, old] of this.books) if (this.books.size > 1) old.rest(), this.books.delete(id);
+    for (const [id, old] of this.books) if (this.books.size > 3) old.rest(), this.books.delete(id);
     this.books.set(m.id, c);
     return c;
   }

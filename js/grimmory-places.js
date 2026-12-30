@@ -251,7 +251,7 @@ export async function align(s, pages) {
     }
     const w = Math.min(W, p.length);
     let hits = [];
-    const look = (to) => {
+    const look = async (to) => {
       hits = [];
       const win = to < s.length ? s.slice(last, to) : null;
       const step = Math.max(8, Math.floor((p.length - w) / (win !== null ? 14 : 4)) || 8);
@@ -262,6 +262,10 @@ export async function align(s, pages) {
           const at = win !== null ? last + o : o;
           hits.push({ k, o: at, d: at - k });
         }
+        if (win === null && performance.now() - lastYield > 5) {
+          await breath();
+          lastYield = performance.now();
+        }
       }
       // what most of them agree on
       const ds = hits.map((h) => h.d).sort((a, b) => a - b);
@@ -269,7 +273,7 @@ export async function align(s, pages) {
       hits = hits.filter((h) => Math.abs(h.d - mid) < 400);
       return w >= 10 && hits.length >= (p.length > 200 ? 3 : 1);
     };
-    if (w < 10 || !(look(last + 40000) || (p.length > 200 && look(s.length)))) {
+    if (w < 10 || !((await look(last + 40000)) || (p.length > 200 && (await look(s.length))))) {
       out.push(null);
       continue;
     }
