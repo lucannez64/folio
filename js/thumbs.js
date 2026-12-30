@@ -4,7 +4,7 @@
 import { canvasToBlob, renderPageToCanvas, renderQueue } from './pdfdoc.js';
 import { getThumbs, putThumb } from './textstore.js';
 
-const HIGH = 300; // px
+const HIGH = 220; // px
 
 export class Thumbs {
   /** What there is already: Map(page → address of its picture). */
@@ -35,8 +35,8 @@ export class Thumbs {
   async keepThumb(n, canvas) {
     const { visit, meta } = this;
     if (this.thumbVisit === visit && this.thumbs.has(n)) return;
-    if (canvas.later) { // (a painter made one)
-      const { thumb } = await canvas.later;
+    if (canvas.thumb !== undefined || canvas.later) { // (a painter made one)
+      const thumb = canvas.thumb !== undefined ? canvas.thumb : (await canvas.later).thumb;
       const all = await this.thumbsOf();
       if (!thumb || this.visit !== visit || all.has(n)) return;
       all.set(n, URL.createObjectURL(thumb));
@@ -72,7 +72,7 @@ export class Thumbs {
           if (this.visit !== visit || !this.doc) throw new Error('stale');
           const W = Math.round((HIGH * this.d.Wp) / this.d.Hp);
           const painter = this.painters[lane] || this.painters[0];
-          return (painter && (await painter.page({ n, W, H: HIGH, thumb: HIGH }))) || renderPageToCanvas(this.doc, n, W, HIGH);
+          return (painter && (await painter.page({ n, W, H: HIGH, thumbOnly: true }))) || renderPageToCanvas(this.doc, n, W, HIGH);
         },
       });
       await this.keepThumb(n, canvas);

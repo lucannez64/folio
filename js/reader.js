@@ -240,7 +240,7 @@ export class Reader {
         this.doc = doc;
         this.docs = [doc];
         this.readText(doc);
-        if (this.meta.size / d.pages > 24e3) this.moreHands(); // (pictures of pages, then)
+        if (this.meta.size / d.pages > 24e3 || this.meta.size < 80e6) this.moreHands(); // (two workers: left & right pages render in parallel)
         // your place first, then the pages seen while opening
         this.prefetchSpread(this.sTarget, 0);
         this.requestPage(d.from + 1, 1);

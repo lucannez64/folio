@@ -24,11 +24,16 @@ const jobs = {
   },
 
   /** sample: also what the page says about its book; right: it lies on the right; thumb: how high a small picture; keep: … and one of it as it is */
-  async page({ n, W, H, press, part, sample, right, thumb, heavy }, id) {
+  async page({ n, W, H, press, part, sample, right, thumb, thumbOnly, heavy }, id) {
     const t = performance.now();
     filtered = false;
     const canvas = await renderPageToCanvas(doc, n, W, H, { press, part });
     if (filtered || !canvas) return [{ filtered: true }];
+    if (thumbOnly) {
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.78).catch(() => null);
+      canvas.width = canvas.height = 1;
+      return [{ thumb: blob }];
+    }
     if (part) ({ width: W, height: H } = canvas);
     const { data } = canvas.getContext('2d').getImageData(0, 0, W, H);
     const took = performance.now() - t;
