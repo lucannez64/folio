@@ -36,7 +36,7 @@ const GONE = { back: 46, near: 20, low: 15 }; // where the books of the shelves 
 // size and its place on the shelf), so a library of hundreds costs what fifty do.
 const BUILD_NEAR = 14;
 const BUILD_FAR = 22;
-const BUILD_PER_FRAME = 4;
+const BUILD_PER_FRAME = 2;
 
 
 function newRow(src = {}) {
@@ -867,7 +867,7 @@ export class Shelf {
       const dist = Math.abs(i - pc);
       // (the shelf you look at lets go of covers far from the middle too: before, only other shelves did, so
       // browsing a long shelf kept every cover passed on the GPU)
-      if (current && dist < 14 && e.model) this.ensureCover(e);
+      if (current && dist < 4.5) this.ensureCover(e);
       else if (e.coverState === 'ready' && (current ? dist > 30 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
     }
 
