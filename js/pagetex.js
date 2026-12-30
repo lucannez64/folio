@@ -70,8 +70,7 @@ export class PageTextures {
       gl.generateMipmap(gl.TEXTURE_2D);
       return true;
     }
-    const perf = typeof window !== 'undefined' && window.folio && window.folio.perf;
-    const h = perf ? H - job.row : Math.min(H - job.row, Math.max(16, Math.round(STRIP / W)));
+    const h = Math.min(H - job.row, Math.max(16, Math.round(STRIP / W)));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
