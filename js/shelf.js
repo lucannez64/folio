@@ -36,7 +36,7 @@ const GONE = { back: 46, near: 20, low: 15 }; // where the books of the shelves 
 // size and its place on the shelf), so a library of hundreds costs what fifty do.
 const BUILD_NEAR = 14;
 const BUILD_FAR = 22;
-const BUILD_PER_FRAME = 1;
+const BUILD_PER_FRAME = 4;
 
 
 function newRow(src = {}) {
@@ -452,26 +452,24 @@ export class Shelf {
           if (img) {
             finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
             img.close && img.close();
-          } else {
+          } else if (this.dragging) {
       const go = () => {
         if (e.coverState !== 'loading' || !e.mats) return;
-        const row = this.rows[this.r];
-        if (this.dragging || (row && Math.abs(row.pv.v) > 0.3)) return setTimeout(go, 120);
+        if (this.dragging) return setTimeout(go, 80);
         typeset();
       };
-      setTimeout(go, 40);
-    }
+      setTimeout(go, 80);
+    } else typeset();
         })
         .catch(typeset);
-    } else {
+    } else if (this.dragging) {
       const go = () => {
         if (e.coverState !== 'loading' || !e.mats) return;
-        const row = this.rows[this.r];
-        if (this.dragging || (row && Math.abs(row.pv.v) > 0.3)) return setTimeout(go, 120);
+        if (this.dragging) return setTimeout(go, 80);
         typeset();
       };
-      setTimeout(go, 40);
-    }
+      setTimeout(go, 80);
+    } else typeset();
   }
 
   releaseCover(e) {
