@@ -26,7 +26,7 @@ export class PageTextures {
    */
   send(canvas, waited, there, once = false) {
     const { width: W, height: H } = canvas;
-    const data = canvas.data || (canvas.inStrips && canvas.getContext('2d').getImageData(0, 0, W, H).data);
+    const data = canvas.data;
     if (data) {
       this.jobs.push({ data, waited, there, once, W, H, row: 0, tex: null });
       // (what a painter sent stays with it: the page may have been asked for twice)

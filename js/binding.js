@@ -449,4 +449,11 @@ export function setBindingKind(m, kind) {
 export function setBindingArt(m, tex) {
   m.uniforms.art.value = tex || BLANK;
   if (tex && tex.image) m.uniforms.artPx.value.set(1 / tex.image.width, 1 / tex.image.height);
+  if (m.userData.stamped == null) m.userData.stamped = !!m.defines.STAMPED;
+  const wantStamped = m.userData.stamped && !(tex && tex.userData && tex.userData.printed);
+  if (wantStamped !== !!m.defines.STAMPED) {
+    if (wantStamped) m.defines.STAMPED = 1;
+    else delete m.defines.STAMPED;
+    m.needsUpdate = true;
+  }
 }
