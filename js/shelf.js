@@ -38,6 +38,19 @@ const BUILD_NEAR = 14;
 const BUILD_FAR = 22;
 const BUILD_PER_FRAME = 2;
 
+// Every cover that is a picture is kept small, from soon after the start for as long as the book stands here: it shows
+// at once, however fast you go. The full one is fetched for those near the middle, once the shelf has slowed.
+const SMALL = 256; // px wide
+const SLOW = 2.5; // books a second
+const pictured = (look) => look.coverMode === 'image' || look.coverMode === 'own';
+const coverBlob = (e) => (e.look.coverMode === 'own' ? store.getOwnCover : store.getCover)(e.meta.id);
+
+/** A picture cut to the board, made small and turned over, as printedTexture takes it (off the main thread). */
+function smallCover(img, aspect) {
+  const w = Math.round(Math.min(img.width, img.height * aspect));
+  const h = Math.round(w / aspect);
+  return createImageBitmap(img, Math.round((img.width - w) / 2), Math.round((img.height - h) / 2), w, h, { resizeWidth: SMALL, resizeHeight: Math.round(SMALL / aspect), resizeQuality: 'high', imageOrientation: 'flipY' });
+}
 
 function newRow(src = {}) {
   return { key: 'all', label: '', shelfId: null, entries: [], sections: null, editableSections: false, p: 0, pTarget: 0, pv: { v: 0 }, selected: -1, deco: null, ...src };
@@ -196,6 +209,7 @@ export class Shelf {
     this.onRowChange && this.onRowChange(this.row);
     const sel = this.entries[this.selected];
     if (sel) this.onSelect && this.onSelect(sel, this.selected);
+    this.preloadCovers();
   }
 
   /** A title on the shelf: its size and place; the book itself is built when it comes near (buildModel). */
@@ -217,6 +231,7 @@ export class Shelf {
     e.mats = makeBookMaterials(e.look, e.tex, app.shared, e.d, pr);
     e.model = new BookModel(e.d, e.meta.rtl ? { ...e.mats, cover: e.mats.back, back: e.mats.cover } : e.mats);
     e.model.group.position.copy(e.d.center).multiplyScalar(-1);
+    if (e.small) this.printCover(e, e.small);
     e.slot.add(e.model.group);
     for (const m of e.model.pickables()) m.userData.entry = e;
     e.marks = null;
@@ -299,6 +314,8 @@ export class Shelf {
 
   disposeEntry(e) {
     this.dropModel(e);
+    this.dropSmall(e);
+    e.gone = true;
     this.group.remove(e.slot);
   }
 
@@ -327,6 +344,8 @@ export class Shelf {
     if (!e) return;
     e.meta = meta;
     e.look = meta.look;
+    this.dropSmall(e);
+    this.preloadCovers();
     if (!e.model) return; // (built with the new look when it comes near)
     e.tex.spine.dispose();
     e.tex.spine = spineArt(meta, meta.look, e.d.arc, e.d.Hc, e.d.T + 0.35, this.app.maxAniso, 66, true);
@@ -468,10 +487,80 @@ export class Shelf {
     if (e.coverTex) e.coverTex.dispose();
     e.coverTex = null;
     if (e.mats) {
-      setBindingArt(e.mats.cover, null);
-      e.mats.cover.color.set(e.look.cloth);
+      if (e.small) this.printCover(e, e.small);
+      else {
+        setBindingArt(e.mats.cover, null);
+        e.mats.cover.color.set(e.look.cloth);
+      }
     }
     e.coverState = 'none';
+  }
+
+  printCover(e, tex) {
+    setBindingArt(e.mats.cover, tex);
+    e.mats.cover.color.set(0xffffff);
+  }
+  dropSmall(e) {
+    e.small?.image.close();
+    e.small?.dispose();
+    e.small = null;
+    e.noSmall = false;
+  }
+
+  /** The small covers that are still to come, nearest first, one at a time so the shelf stays smooth. */
+  async preloadCovers() {
+    if (this.preloading) return;
+    this.preloading = true;
+    const pause = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 250 }) : setTimeout(r, 30)));
+    const next = () => {
+      let best = null;
+      let near = Infinity;
+      for (const [ri, row] of this.rows.entries())
+        row.entries.forEach((e, i) => {
+          const far = Math.abs(i - row.p) + 1000 * Math.abs(ri - this.r);
+          if (far < near && !e.small && !e.noSmall && pictured(e.look)) [best, near] = [e, far];
+        });
+      return best;
+    };
+    try {
+      for (;;) {
+        await pause();
+        if (this.app.reader?.active) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+        const e = next();
+        if (!e) break;
+        const { look } = e;
+        const img = await coverBlob(e)
+          .then((b) => b && createImageBitmap(b))
+          .catch(() => null);
+        if (e.gone || e.look !== look) {
+          img?.close();
+          continue;
+        }
+        if (!img) {
+          e.noSmall = true;
+          continue;
+        }
+        const small = await smallCover(img, e.d.Wc / e.d.Hc).catch(() => null);
+        img.close();
+        if (!small || e.gone || e.look !== look) {
+          small?.close();
+          e.noSmall = !small;
+          continue;
+        }
+        const tex = printedTexture(small, this.app.maxAniso, true);
+        this.app.renderer.initTexture(tex);
+        e.small = tex;
+        if (e.mats && e.coverState !== 'ready') {
+          this.printCover(e, tex);
+          this.app.invalidate();
+        }
+      }
+    } finally {
+      this.preloading = false;
+    }
   }
 
   /**
@@ -866,7 +955,7 @@ export class Shelf {
       const dist = Math.abs(i - pc);
       // (the shelf you look at lets go of covers far from the middle too: before, only other shelves did, so
       // browsing a long shelf kept every cover passed on the GPU)
-      if (current && dist < 4.5) this.ensureCover(e);
+      if (current && dist < 4.5 && (!e.small || Math.abs(row.pv.v) < SLOW)) this.ensureCover(e);
       else if (e.coverState === 'ready' && (current ? dist > 40 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
     }
 
