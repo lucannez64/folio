@@ -103,6 +103,7 @@ export class Reader {
     if (this.model) return;
     const { app } = this;
     this.model = new OpenBook(openBookMaterials(app.shared.edges));
+    this.model.pockets.onLit = () => app.invalidate();
     this.carrier = new PageTextures(app.renderer, app.maxAniso);
     this.closeup = new CloseUp(this);
     this.leafGroup = new THREE.Group();
@@ -155,6 +156,7 @@ export class Reader {
       book.work(1e9);
       book.set(h, d.tp - h, 0);
       book.lightPages();
+      if (i === 0) book.pockets.rehearse(book.shape, [book.shape.makeTop(0), book.shape.makeTop(1)], book.glow);
     }
   }
 
@@ -716,6 +718,7 @@ export class Reader {
     this.rigNow();
     this.setTable();
     fitPages(this.app.shared.paper);
+    this.model.now = !!this.app.stepping;
     if (this.sheets.length || this.flew) this.model.fly(renderer, this.sheets);
     this.flew = this.sheets.length > 0;
     const g = this.model.group;

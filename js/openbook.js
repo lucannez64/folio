@@ -165,6 +165,7 @@ export class OpenBook {
     this.job = null;
     this.open = 1;
     this.hurt = { wear: 0, seed: 0 }; // its boards' corners, knocked about
+    this.now = false; // pictures are being taken one by one: nothing may come later
     this.build();
     this.setRig(daylight(), GLOW);
   }
@@ -415,7 +416,7 @@ export class OpenBook {
     this.pockets.domeK = domeK.value.toArray();
     this.pockets.keyK = keyK.value.y;
     lightUniforms.alone.value = sheets.length > 1 ? 0 : 1;
-    this.pockets.update(sheets, this.shape, this.tops, this.glow);
+    this.pockets.update(sheets, this.shape, this.tops, this.glow, this.now);
     this.shade.render(renderer, sheets, this.rest, this.level);
   }
 

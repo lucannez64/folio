@@ -164,6 +164,7 @@ export class Turning {
       const sheet = (this.airSheets[i] ||= { p: new Float64Array(NN * 3), n: new Float64Array(NN * 3), H: 0, W: 0 });
       sheet.H = Hp;
       sheet.W = Wp;
+      sheet.id = leaf.k;
       this.sheets.push(leaf.sample(sheet));
       keep.add(fl.k);
     });
@@ -173,7 +174,7 @@ export class Turning {
       faces.forEach(([which, k], i) => {
         const leaf = this.leafFor(f.count > 1 ? k : f.kMin);
         leaf.fly(i, i);
-        this.sheets.push(f.jump.face(which, leaf, Hp));
+        this.sheets.push(Object.assign(f.jump.face(which, leaf, Hp), { id: `${which}:${leaf.k}` }));
         keep.add(leaf.k);
       });
     }
