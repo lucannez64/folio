@@ -1,0 +1,229 @@
+// All of your Grimmory books on shelves of their own, one for each library there. A book that isn't here yet stands as
+// its title, author and cover (meta.remote); its file is fetched the first time you open it.
+//
+//   meta.remote = { id, who, row, covered }   the book there, whose it is, what the catalogue says of it
+
+import { grimmory, sourceOf } from './grimmory.js';
+import { newShelfId, saveShelves } from './arrange.js';
+import { importFiles } from './library.js';
+import { chooseLook } from './textures.js';
+import { COVER_V } from './cover.js';
+import * as store from './store.js';
+
+const PAGE = 60;
+const DROPPED = 'grimmory.dropped'; // (books you took off the shelf: they don't come back by themselves)
+
+const plain = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const sameBook = (m, row) => {
+  if (plain(m.title) !== plain(row.title)) return false;
+  const [a, b] = [plain(m.author), plain(row.author)];
+  return !a || !b || a.split(' ').some((w) => w.length > 2 && b.split(' ').includes(w));
+};
+
+function dropped() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(DROPPED)) || []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** A book that is only there, as it stands here. */
+function standIn(row, shelf, n) {
+  const id = `g${row.key}-${Date.now().toString(36)}${n.toString(36)}`;
+  const pages = Math.round(Math.min(1600, Math.max(48, row.pages || 320)));
+  return {
+    id,
+    title: row.title,
+    author: row.author,
+    pages,
+    aspect: 0.66,
+    size: ((row.file && row.file.fileSizeKb) || 0) * 1024,
+    fileName: (row.file && row.file.fileName) || '',
+    addedAt: Date.parse(row.added) || Date.now() + n,
+    openedAt: 0,
+    spread: 0,
+    bookmarks: [],
+    outline: [],
+    source: sourceOf(row),
+    look: chooseLook(id, row.title, null),
+    coverV: COVER_V,
+    coverSeen: 1,
+    cut: 1,
+    inner: 1,
+    shelf: shelf.id,
+    shelfName: shelf.name,
+    section: null,
+    remote: { id: +row.key, who: grimmory.who, row },
+  };
+}
+
+/** Every library there with its books. */
+async function catalogue() {
+  const out = [];
+  for (const lib of await grimmory.libraries()) {
+    const rows = [];
+    for (let page = 0; ; page++) {
+      const r = await grimmory.list({ sort: 'title', facets: [`library:${lib.id}`], page, size: PAGE });
+      rows.push(...r.rows);
+      if (r.rows.length < PAGE || rows.length >= r.total) break;
+    }
+    out.push({ name: String(lib.name).slice(0, 40).trim() || 'Grimmory', rows });
+  }
+  return out;
+}
+
+export class GrimmoryShelves {
+  constructor(app) {
+    this.app = app;
+    this.fetching = new Set();
+  }
+
+  /** Put on the shelves whatever is there and not here. again: also what you had taken off. */
+  async fill(again = false) {
+    if (!grimmory.on || this.filling) return;
+    this.filling = true;
+    const app = this.app;
+    try {
+      const libs = await catalogue();
+      const skip = again ? new Set() : dropped();
+      for (const m of await store.goneBooks()) if (m.source && m.source.startsWith('grimmory:')) skip.add(m.source);
+      if (again) localStorage.removeItem(DROPPED);
+      else localStorage.setItem(DROPPED, JSON.stringify([...skip]));
+      const here = new Map(); // source → book
+      for (const m of app.metas) {
+        const key = m.remote ? m.remote.id : m.g && m.g.who === grimmory.who ? m.g.id : null;
+        if (key != null) here.set(`grimmory:${key}`, m);
+        else if (m.source && m.source.startsWith('grimmory:')) here.set(m.source, m);
+      }
+      const loose = app.metas.filter((m) => !m.g && !m.remote && !m.source);
+      const fresh = [];
+      const moved = [];
+      const found = []; // (here already, and now known to be theirs)
+      let n = 0;
+      for (const lib of libs) {
+        if (!lib.rows.length) continue;
+        let shelf = app.shelves.find((s) => s.name.toLowerCase() === lib.name.toLowerCase());
+        if (!shelf) {
+          shelf = { id: newShelfId(), name: lib.name };
+          app.shelves.push(shelf);
+          saveShelves(app.shelves);
+        }
+        for (const row of lib.rows) {
+          const src = sourceOf(row);
+          let m = here.get(src);
+          if (!m) {
+            const at = loose.findIndex((x) => sameBook(x, row));
+            if (at >= 0) {
+              [m] = loose.splice(at, 1);
+              found.push([m, row]);
+              here.set(src, m);
+            }
+          }
+          if (m) {
+            // (put in its library's shelf once: where you move it afterwards, it stays)
+            if (m.library !== shelf.name) {
+              Object.assign(m, { shelf: shelf.id, shelfName: shelf.name, library: shelf.name });
+              moved.push(m);
+            }
+          } else if (!skip.has(src)) {
+            const meta = standIn(row, shelf, n++);
+            meta.library = shelf.name;
+            fresh.push(meta);
+          }
+        }
+      }
+      if (fresh.length || moved.length) {
+        await store.putBooks([...moved, ...fresh]);
+        if (app.group !== 'shelves') await app.setArrangement({ group: 'shelves' });
+        if (app.reader.active) {
+          app.metas = await store.listBooks();
+          app.libraryDirty = true;
+        } else await app.loadLibrary(app.currentMeta() && app.currentMeta().id);
+        if (fresh.length) app.ui.toast(`${fresh.length === 1 ? '1 book' : `${fresh.length} books`} from Grimmory on your shelves`, 4000);
+      }
+      for (const [m, row] of found) if (row.file) await app.grimmory.link(m.id, row);
+      this.covers();
+    } catch (e) {
+      console.warn('grimmory shelves', e);
+    } finally {
+      this.filling = false;
+    }
+  }
+
+  /** The covers of those that aren't here, a few on their way at a time. Not while a book is open. */
+  async covers() {
+    if (this.covering) return;
+    this.covering = true;
+    const app = this.app;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    try {
+      const todo = app.metas.filter((m) => m.remote && m.remote.row.cover && !m.remote.covered).map((m) => m.id);
+      const next = async () => {
+        for (let id; (id = todo.shift()); ) {
+          while (app.reader.active) await wait(2000);
+          const find = () => app.metas.find((m) => m.id === id && m.remote);
+          let meta = find();
+          if (!meta) continue;
+          const blob = await grimmory.coverBlob(meta.remote.row).catch(() => null);
+          meta = find();
+          if (!blob || !meta) continue;
+          await (this.painting = (this.painting || Promise.resolve()).then(async () => {
+            meta.remote.covered = true;
+            await app.setOwnCover(meta, blob);
+          }).catch((e) => console.warn('grimmory cover', meta.title, e)));
+          await wait(30); // (the shelf is to stay smooth meanwhile)
+        }
+      };
+      await Promise.all([next(), next(), next()]);
+    } finally {
+      this.covering = false;
+    }
+  }
+
+  /** You open a book that is only there: fetch it, put it in the stand-in's place, and open it. */
+  async open(entry, at = null) {
+    const app = this.app;
+    const was = entry.meta;
+    const { row } = was.remote;
+    if (!row.file) return app.ui.toast(`${was.title}: there is no EPUB or PDF of it in Grimmory`, 4200);
+    if (this.fetching.has(was.id)) return;
+    if (!grimmory.on) return app.ui.openGrimmory();
+    this.fetching.add(was.id);
+    const say = (p) => app.ui.toast(`Fetching ${was.title}`, 600000, p);
+    try {
+      say(0.02);
+      const file = await grimmory.file(row, { step: (p) => say(p * 0.8) });
+      const res = await importFiles([file], app.metas.filter((m) => m.id !== was.id), (i, n) => say(0.8 + (0.2 * (i + 0.5)) / n), {
+        about: { source: sourceOf(row), title: row.title, author: row.author, sure: true, step: () => {} },
+        shelf: was.shelf,
+        shelfName: was.shelfName,
+      });
+      const meta = res.added[0] || (res.known[0] && res.known[0].meta);
+      if (!meta) throw new Error('it cannot be read');
+      Object.assign(meta, { addedAt: was.addedAt, order: was.order, section: was.section, shelf: was.shelf, shelfName: was.shelfName, library: was.library });
+      const cover = await store.getOwnCover(was.id);
+      if (cover) {
+        await store.putOwnCover(meta.id, cover);
+        const { coverMode, cloth, ink, accent } = was.look;
+        meta.look = { ...meta.look, coverMode, cloth, ink, accent };
+        meta.coverSeen = 1;
+      }
+      await store.putBook(meta);
+      await store.deleteBook(was.id);
+      const busy = app.reader.active;
+      if (busy) {
+        app.metas = await store.listBooks();
+        app.libraryDirty = true;
+      } else await app.loadLibrary(meta.id);
+      await app.grimmory.link(meta.id, row);
+      app.ui.hideToast();
+      if (!busy && !app.reader.active) app.openBookById(meta.id, at);
+    } catch (e) {
+      console.warn('grimmory fetch', was.title, e);
+      app.ui.toast(`${was.title}: ${e.message}`, 5000);
+    } finally {
+      this.fetching.delete(was.id);
+    }
+  }
+}

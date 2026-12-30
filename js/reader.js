@@ -176,6 +176,7 @@ export class Reader {
   async open(entry, { at = null } = {}) {
     if (this.active) return;
     const app = this.app;
+    if (entry.meta.remote) return app.grimmoryShelves.open(entry, at); // (its file is still in Grimmory)
     if (app.lexicon.alone && app.reader === this) app.lexicon.drop(); // (the desk is for this one now)
     this.entry = entry;
     this.meta = entry.meta;

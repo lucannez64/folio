@@ -223,6 +223,7 @@ export class GrimmoryUI {
       try {
         await grimmory.login(server.value, user.value.trim(), pass.value);
         this.app.grimmory.look(true);
+        this.app.grimmoryShelves.fill();
         if (this.panelMode === 'grimmory-in') this.openGrimmory();
       } catch (err) {
         said.textContent = err.status === 0 && err.message === 'No connection' ? 'That address doesn’t answer' : err.message;
@@ -241,9 +242,10 @@ export class GrimmoryUI {
       'Grimmory',
       `<section><div class="line"><span>${esc(grimmory.user)}</span><span class="quiet grim-host">${esc(hostOf(grimmory.server))}</span></div>
        <div class="line"><span id="g-state" aria-live="polite"></span><button type="button" class="ib" id="g-sync" aria-label="Sync now" title="Sync now">${ICON.reset}</button></div></section>
-       <section class="grim-acts"><button type="button" class="btn main" id="g-books">Books</button><button type="button" class="btn" id="g-out">Sign out</button></section>`,
+       <section class="grim-acts"><button type="button" class="btn main" id="g-books">Books</button><button type="button" class="btn" id="g-all">All on shelves</button><button type="button" class="btn" id="g-out">Sign out</button></section>`,
     );
     body.querySelector('#g-books').addEventListener('click', () => this.openGrimmory());
+    body.querySelector('#g-all').addEventListener('click', () => (this.closePanel(), this.app.grimmoryShelves.fill(true)));
     body.querySelector('#g-sync').addEventListener('click', () => this.app.grimmory.look(true));
     body.querySelector('#g-out').addEventListener('click', () => {
       grimmory.logout();

@@ -167,6 +167,8 @@ export class Grimmory {
       file, // null: nothing Folio can open
       kind: (file && file.bookType) || typeOf(b.primaryFile, b.bookType) || '',
       read: percentOf(b),
+      pages: m.pageCount || 0,
+      added: b.addedOn || '',
       cover: m.coverUpdatedOn || '',
     };
   }

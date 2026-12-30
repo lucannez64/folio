@@ -18,6 +18,7 @@ import { ICON } from './icons.js';
 import { restyleBookMaterials } from './book3d.js';
 import { UI } from './ui.js';
 import { GrimmorySync } from './grimmory-sync.js';
+import { GrimmoryShelves } from './grimmory-shelves.js';
 import { Loupe } from './loupe.js';
 import * as store from './store.js';
 import { makeBackup, openBackup, restoreBackup } from './backup.js';
@@ -141,6 +142,7 @@ class App {
     this.bookcase = new Bookcase(this);
     this.reader = new Reader(this);
     this.grimmory = new GrimmorySync(this);
+    this.grimmoryShelves = new GrimmoryShelves(this);
     this.lighting = new Lighting(this);
     this.lexicon = new Lexicon(this);
     this.magnifier = new Loupe();
@@ -338,7 +340,7 @@ class App {
         const unsure = (x) => x.look && x.look.coverMode === 'image' && x.pages > 1 && (x.cut == null || x.coverV !== COVER_V);
         // (the books you are reading first)
         const m = this.metas
-          .filter((x) => (!x.pageTone || x.inner == null || unsure(x)) && !tried.has(x.id))
+          .filter((x) => !x.remote && (!x.pageTone || x.inner == null || unsure(x)) && !tried.has(x.id))
           .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0))[0];
         if (!m) break;
         tried.add(m.id);

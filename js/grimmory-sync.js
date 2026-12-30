@@ -67,7 +67,10 @@ export class GrimmorySync {
     window.addEventListener('online', () => this.look(true));
     document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.look()));
     window.addEventListener('pagehide', () => this.leave());
-    setTimeout(() => this.look(true), 2500);
+    setTimeout(() => {
+      this.look(true);
+      this.app.grimmoryShelves.fill();
+    }, 2500);
   }
 
   say(state) {
@@ -85,7 +88,7 @@ export class GrimmorySync {
   mine = (m) => !!(m && m.g && grimmory.on && m.g.who === grimmory.who);
   linked = () => this.app.metas.map((m) => this.live(m.id)).filter(this.mine);
   /** The book here that is number `key` there. */
-  here = (key) => this.app.metas.find((m) => m.g && m.g.who === grimmory.who && m.g.id === +key) || null;
+  here = (key) => this.app.metas.find((m) => [m.g, m.remote].some((x) => x && x.who === grimmory.who && x.id === +key)) || null;
   /** How many books have something to send. */
   get waiting() {
     return this.linked().filter((m) => m.g.moved || m.g.edited).length;
