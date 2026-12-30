@@ -452,10 +452,10 @@ export class Shelf {
           if (img) {
             finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
             img.close && img.close();
-          } else typeset();
+          } else setTimeout(typeset, 0);
         })
         .catch(typeset);
-    } else typeset();
+    } else setTimeout(typeset, 0);
   }
 
   releaseCover(e) {
@@ -854,7 +854,7 @@ export class Shelf {
       // (the shelf you look at lets go of covers far from the middle too: before, only other shelves did, so
       // browsing a long shelf kept every cover passed on the GPU)
       if (current && dist < 4.5) this.ensureCover(e);
-      else if (e.coverState === 'ready' && (current ? dist > 8 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
+      else if (e.coverState === 'ready' && (current ? dist > 30 : Math.abs(ri - this.rowPos) > 1.2)) this.releaseCover(e);
     }
 
     // footprints, with a gap between sections
