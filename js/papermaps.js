@@ -186,10 +186,28 @@ export class PaperMaps {
     this.changed();
   }
 
-  pass(fragmentShader, uniforms, target) {
-    // (kept: a material let go of takes its program with it, to be compiled again at the next paper)
+  /** A shader's material, kept: one let go of takes its program with it, to be compiled again at the next paper. */
+  material(fragmentShader, uniforms) {
     let m = this.passes.get(fragmentShader);
     if (!m) this.passes.set(fragmentShader, (m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending })));
+    return m;
+  }
+
+  /** The programs that put a paper on the pages, compiled ahead: in the first frame of an opening it could be seen. */
+  async compile() {
+    const all = () => ({ src: { value: null }, k: { value: new THREE.Vector2() }, left: { value: 0 }, size: { value: 0 } });
+    for (const [shader, target] of [[NEAR, this.near], [FAR, this.far], [SKIN, this.far]]) {
+      this.quad.material = this.material(shader, all());
+      const was = this.renderer.getRenderTarget();
+      this.renderer.setRenderTarget(target); // (a program is compiled for what it draws into)
+      const done = this.renderer.compileAsync(this.quad, this.cam);
+      this.renderer.setRenderTarget(was);
+      await done;
+    }
+  }
+
+  pass(fragmentShader, uniforms, target) {
+    const m = this.material(fragmentShader, uniforms);
     // (its program goes on reading the uniforms it was made with: only their values can be changed)
     for (const k in uniforms) m.uniforms[k].value = uniforms[k].value;
     m.uniformsNeedUpdate = true;

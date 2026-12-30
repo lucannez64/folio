@@ -129,7 +129,33 @@ export class Reader {
     fitPages(app.shared.paper);
     for (const m of [...leaf.restMat, ...leaf.airMat, ...Object.values(this.model.mats)]) g.add(new THREE.Mesh(leaf.geometry, m));
     await app.renderer.compileAsync(g, app.camera, app.scene).catch(() => {});
+    await app.shared.paper.compile().catch(() => {});
     if (!this.active) await this.closeup.compile();
+    await this.rehearse();
+  }
+
+  /**
+   * Lay out and light a book nobody sees, a few times while nothing else is going on. Code run for the first time is
+   * several times slower, and that was the first opening's: it stood still where the book should have started to move.
+   */
+  async rehearse() {
+    const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 500 }) : setTimeout(ok, 50)));
+    const { shelf } = this.app;
+    for (let i = 0; i < 6; i++) {
+      await idle();
+      const d = shelf.entries[shelf.selected]?.d;
+      if (this.active || !d) return; // (every opening sets the model anew: nothing of this stays)
+      const book = this.model;
+      book.use(d);
+      const h = (d.tp * ((i % 5) + 0.5)) / 5;
+      book.set(h, d.tp - h, 1);
+      book.relight(true);
+      await idle();
+      if (this.active) return;
+      book.work(1e9);
+      book.set(h, d.tp - h, 0);
+      book.lightPages();
+    }
   }
 
   /** The same for a book on paper r, which may want more of the shader than the one before. */
