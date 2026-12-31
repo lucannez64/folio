@@ -65,7 +65,7 @@ export class GrimmorySync {
   /** Folio has started. */
   start() {
     window.addEventListener('online', () => this.look(true));
-    document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : this.look()));
+    document.addEventListener('visibilitychange', () => (document.hidden ? this.leave() : (this.look(), this.app.grimmoryShelves.again())));
     window.addEventListener('pagehide', () => this.leave());
     setTimeout(() => {
       this.look(true);

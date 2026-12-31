@@ -112,6 +112,28 @@ export class GrimmoryShelves {
     dropAhead();
   }
 
+  /**
+   * What the catalogue says now of a book that isn't here: its file, cover or title may have changed since it was shelved.
+   * → null (nothing new), or { renamed }
+   */
+  learn(m, row) {
+    const was = m.remote.row;
+    if (JSON.stringify(was) === JSON.stringify(row)) return null;
+    const renamed = was.title !== row.title || was.author !== row.author;
+    m.remote.row = row;
+    if (was.cover !== row.cover) m.remote.covered = false;
+    if (renamed) Object.assign(m, { title: row.title, author: row.author });
+    Object.assign(m, { size: ((row.file && row.file.fileSizeKb) || 0) * 1024, fileName: (row.file && row.file.fileName) || '' });
+    if (this.early?.id === m.id) this.dropEarly(); // (it may be the old file)
+    return { renamed };
+  }
+
+  /** You've come back to Folio: see what has changed there meanwhile (not more than twice a minute). */
+  again() {
+    if (document.hidden || Date.now() - (this.filled || 0) < 30e3) return;
+    this.fill();
+  }
+
   /** Put on the shelves whatever is there and not here. again: also what you had taken off. */
   async fill(again = false) {
     if (!grimmory.on || this.filling) return;
@@ -133,6 +155,8 @@ export class GrimmoryShelves {
       const fresh = [];
       const moved = [];
       const found = []; // (here already, and now known to be theirs)
+      const learnt = [];
+      let renamed = false;
       let n = 0;
       for (const lib of libs) {
         if (!lib.rows.length) continue;
@@ -153,6 +177,11 @@ export class GrimmoryShelves {
               here.set(src, m);
             }
           }
+          const news = m?.remote && m.remote.who === grimmory.who && !this.fetching.has(m.id) && this.learn(m, row);
+          if (news) {
+            learnt.push(m);
+            renamed ||= news.renamed;
+          }
           if (m) {
             // (put in its library's shelf once: where you move it afterwards, it stays)
             if (m.library !== shelf.name) {
@@ -166,8 +195,8 @@ export class GrimmoryShelves {
           }
         }
       }
-      if (fresh.length || moved.length) {
-        await store.putBooks([...moved, ...fresh]);
+      if (learnt.length || fresh.length || moved.length) await store.putBooks([...new Set([...learnt, ...moved]), ...fresh]);
+      if (fresh.length || moved.length || renamed) {
         if (app.group !== 'shelves') await app.setArrangement({ group: 'shelves' });
         if (app.reader.active) {
           app.metas = await store.listBooks();
@@ -182,6 +211,7 @@ export class GrimmoryShelves {
     } catch (e) {
       console.warn('grimmory shelves', e);
     } finally {
+      this.filled = Date.now();
       this.filling = false;
     }
   }
@@ -243,14 +273,26 @@ export class GrimmoryShelves {
   async open(entry, at = null) {
     const app = this.app;
     const was = entry.meta;
-    const { row } = was.remote;
-    if (!row.file) return app.ui.toast(`${was.title}: there is no EPUB or PDF of it in Grimmory`, 4200);
     if (this.fetching.has(was.id)) return;
     if (!grimmory.on) return app.ui.openGrimmory();
     this.fetching.add(was.id);
     const say = (p, doing = 'Fetching') => app.ui.toast(`${doing} ${was.title}`, 600000, p);
     try {
       say(0.02);
+      // (it had no file when last seen: one may have been added since)
+      if (!was.remote.row.file) {
+        const now = await grimmory.book(was.remote.id);
+        if (now && this.learn(was, grimmory.row(now))) await store.putBook(was);
+        if (!was.remote.row.file) return app.ui.toast(`${was.title}: there is no EPUB or PDF of it in Grimmory`, 4200);
+      }
+      const { row } = was.remote;
+      // (a cover that changed is fetched first: the book takes it along)
+      if (row.cover && !was.remote.covered) {
+        const blob = await grimmory.coverBlob(row).catch(() => null);
+        if (blob) {
+          await app.setOwnCover(was, blob).then(() => (was.remote.covered = true)).catch((e) => console.warn('grimmory cover', was.title, e));
+        }
+      }
       let file = null;
       if (this.early?.id === was.id) {
         this.early.step = say;
